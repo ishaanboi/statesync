@@ -1,4 +1,4 @@
-const cacheName = 'statesync-shell-v22';
+const cacheName = 'statesync-shell-v23';
 const shell = ['/', '/app.js', '/accounts.js', '/model.js', '/history.js', '/vendor/qrcode.js', '/style.css', '/entry-aurora.js',
   '/fonts/outfit-light.woff2', '/fonts/inter-latin.woff2'];
 self.addEventListener('install', event => {
@@ -12,3 +12,4 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || !shell.includes(url.pathname)) return;
   event.respondWith(fetch(event.request).catch(() => caches.match(url.pathname)));
 });
+

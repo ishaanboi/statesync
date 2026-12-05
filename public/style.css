@@ -397,3 +397,7 @@ main:has(#product-home:not([hidden])) { width: 100%; padding: 0; }
 .workspace-dock .dock-item:hover::after,.workspace-dock .dock-item:focus-visible::after,.workspace-dock summary:hover::after,.workspace-dock summary:focus-visible::after { opacity:1; }
 @media (max-width:670px) { .topbar { min-height:72px; } .workspace-dock { gap:5px; } .workspace-dock .dock-item { width:44px; height:44px; } }
 @media (prefers-reduced-motion:reduce) { .workspace-dock .dock-item,.workspace-dock .dock-item::after { transition:none; } }
+
+@media (min-width:671px) {
+  .workspace-dock { width:min(640px,calc(100vw - 48px)); justify-content:space-evenly; }
+}
