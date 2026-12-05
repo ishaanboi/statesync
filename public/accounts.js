@@ -1,0 +1,168 @@
+const $ = id => document.getElementById(id);
+const identityKey = 'statesync-active-account';
+let current;
+let mailEnabled=false;
+export let googleEnabled = false;
+const identity = () => current?.id || 'guest';
+export const identityHeader = () => ({'X-StateSync-Account':identity()});
+export const scopeSuffix = () => current ? '-account-'+current.id : '';
+const roomURL = id => '/?workspace='+encodeURIComponent(id);
+async function api(path, data) {
+  const response = await fetch(path,{method:data ? 'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(8000),
+    headers:{...identityHeader(),...(data && {'Content-Type':'application/json'})},body:data && JSON.stringify(data)});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message || 'Reconnect and try again.');
+  return result;
+}
+function storeUser(user) {
+  current=user;
+  if (user) localStorage.setItem(identityKey,JSON.stringify(user));
+  else localStorage.removeItem(identityKey);
+}
+export async function identify() {
+  try {
+    const response=await fetch('/api/account',{cache:'no-store',signal:AbortSignal.timeout(3500)});
+    if (!response.ok) throw Error();
+    const data=await response.json();
+    storeUser(data.user);
+    googleEnabled=data.google;
+    mailEnabled=data.mail;
+  } catch {
+    try { current=JSON.parse(localStorage.getItem(identityKey)); } catch { current=null; }
+  }
+}
+export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
+  const dialog=$('account-dialog'), status=$('account-status');
+
+  async function refresh() {
+    $('account-methods').hidden=Boolean(current);
+    $('account-form').hidden=true;
+    $('account-guest').hidden=Boolean(workspace && !hasState());
+    $('account-heading').textContent=current?'Your account':'Continue to StateSync';
+    $('account-library').hidden=!current;
+    $('entry-account').textContent=current?'My workspaces':'Sign in or create account';
+    $('editor-account').textContent=current?'My workspaces':'Save to account';
+    $('try-demo').textContent=current?'New workspace':'Continue as guest';
+    $('account-info').textContent=current?current.email:'Save your workspace and resume it on another device.';
+    $('google-login').disabled=!googleEnabled;
+    $('google-login').textContent=googleEnabled?'Continue with Google':'Google sign-in unavailable';
+    if (!current) return;
+    const {entries}=await api('/api/account/workspaces');
+
+    $('account-save').hidden=!workspace || !hasState() || entries.some(item=>item.workspace===workspace);
+    $('account-rooms').replaceChildren(...entries.map(item=>{
+      const li=document.createElement('li'), link=document.createElement('a');
+      link.href=roomURL(item.workspace);
+      link.textContent=item.title+' · '+item.step+(item.device?' · '+item.device:'');
+      li.append(link); return li;
+    }));
+    if (!entries.length) $('account-rooms').textContent='Your saved workspaces will appear here.';
+  }
+  const fail=error=>{status.textContent=error.message || 'Reconnect and try again.';};
+  function open() {
+    if (!dialog.open) dialog.showModal();
+    status.textContent='';
+    refresh().catch(fail);
+  }
+  $('entry-account').onclick=open;
+  $('editor-account').onclick=open;
+  $('account-mode').onchange=()=>{
+    const mode=$('account-mode'),reset=mode.value==='reset';
+    $('account-submit').textContent=mode.selectedOptions[0].textContent;
+    $('account-password').autocomplete=mode.value==='login'?'current-password':'new-password';
+    $('password-label').textContent=reset?'New password':'Password';
+    const verify=mailEnabled && mode.value==='register';
+    $('recovery-label').hidden=!(reset || verify);
+    $('recovery-input').required=reset || verify;
+    $('code-title').textContent=verify?'Email verification code':'Recovery code';
+    $('mail-code').hidden=!mailEnabled || mode.value==='login';
+  };
+  function emailForm(mode) {
+    $('account-methods').hidden=true;
+    $('account-form').hidden=false;
+    $('account-mode').value=mode;
+    $('account-mode').onchange();
+    $('account-email').focus();
+  }
+  $('email-login').onclick=()=>emailForm('login');
+  $('email-register').onclick=()=>emailForm('register');
+  $('other-methods').onclick=()=>{
+    $('account-form').reset();
+    open();
+    $('email-login').focus();
+  };
+  $('account-guest').onclick=()=>{
+    dialog.close();
+    if (!hasState()) $('try-demo').click();
+  };
+  $('mail-code').onclick=async()=>{
+    try {
+      await api('/api/account/code',{email:$('account-email').value,purpose:$('account-mode').value});
+      status.textContent='Check your inbox for a code. It expires in 10 minutes.';
+    } catch(error){fail(error);}
+  };
+  const pendingKey='statesync-claim-after-login';
+  async function saveWorkspace() {
+    await api('/api/w/'+workspace+'/save',{});
+    await adopt();
+    sessionStorage.removeItem(pendingKey);
+  }
+  $('account-form').onsubmit=async event=>{
+    event.preventDefault();
+    const submit=$('account-submit');
+    submit.disabled=true;
+    try {
+      await prepare();
+      const result=await api('/api/account/'+$('account-mode').value,{email:$('account-email').value,password:$('account-password').value,recoveryCode:$('recovery-input').value});
+      $('account-form').reset();
+      storeUser(result.user);
+      if (result.recoveryCode) {
+        $('recovery-output').hidden=false;
+        $('recovery-output').querySelector('input').value=result.recoveryCode;
+      }
+      if (workspace && hasState()) {sessionStorage.setItem(pendingKey,workspace); await saveWorkspace();}
+      await refresh();
+      status.textContent=workspace && hasState()?'Workspace saved to your account.':'Signed in.';
+      dialog.addEventListener('close',()=>location.reload(),{once:true});
+    } catch(error) {fail(error); if(current) refresh().catch(fail);}
+    finally {submit.disabled=false;}
+  };
+  $('google-login').onclick=async()=>{
+    try {
+      await prepare();
+      if (workspace && hasState()) sessionStorage.setItem(pendingKey,workspace);
+      location.assign('/auth/google'+(workspace?'?workspace='+workspace:''));
+    } catch(error) {fail(error);}
+  };
+  $('account-save').onclick=async()=>{
+    try {await prepare(); await saveWorkspace(); await refresh();status.textContent='Workspace saved.';} catch(error){fail(error);}
+  };
+  $('account-create').onclick=async()=>{
+    try {await prepare(); const result=await api('/api/workspaces',{});location.assign(roomURL(result.workspace));} catch(error){fail(error);}
+  };
+  $('account-logout').onclick=async()=>{
+    try {
+      await prepare();
+      if (!await flush() && !$('account-export').dataset.ack) {
+        $('account-export').hidden=false;
+        throw Error('Some edits are only on this device. Download a backup or reconnect to sync before signing out.');
+      }
+      await api('/api/account/logout',{});
+      storeUser(null);
+      location.replace('/?workspaces');
+    } catch(error){fail(error);}
+  };
+  $('account-export').onclick=()=>{
+    $('download-backup').click();
+    $('account-export').dataset.ack='yes';
+    status.textContent='Backup requested. Choose Sign out when ready.';
+  };
+  window.addEventListener('storage',event=>{if(event.key===identityKey && event.newValue!==JSON.stringify(current)) location.reload();});
+  window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
+  $('home-account').textContent=current?'My workspaces':'Sign in';
+  const returning=Boolean(workspace && current && sessionStorage.getItem(pendingKey)===workspace);
+  if (new URLSearchParams(location.search).has('authError')) {open(); status.textContent='Sign-in did not finish. Try again.';}
+  else if (!workspace && new URLSearchParams(location.search).has('workspaces') && (current || new URLSearchParams(location.search).has('account'))) open();
+  else { $('entry-account').textContent=current?'My workspaces':'Sign in or create account'; $('try-demo').textContent=current?'New workspace':'Continue as guest';}
+  return returning ? saveWorkspace().catch(error=>{open();fail(error);}) : Promise.resolve();
+}

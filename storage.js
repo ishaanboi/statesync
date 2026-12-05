@@ -1,0 +1,60 @@
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import pg from 'pg';
+
+const schema = `
+    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, identity TEXT UNIQUE, email TEXT, salt TEXT, password TEXT, recovery TEXT);
+    CREATE TABLE IF NOT EXISTS challenges(identity TEXT, purpose TEXT, digest TEXT, expires BIGINT, PRIMARY KEY(identity,purpose));
+    CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY, "user" TEXT, expires BIGINT);
+    CREATE TABLE IF NOT EXISTS members("user" TEXT, workspace TEXT, role TEXT, PRIMARY KEY("user",workspace));
+    CREATE UNIQUE INDEX IF NOT EXISTS workspace_owner ON members(workspace) WHERE role='owner';
+    CREATE TABLE IF NOT EXISTS rate_windows(name TEXT PRIMARY KEY, until_ms BIGINT, hits INTEGER);
+    CREATE TABLE IF NOT EXISTS oauth_flows(state TEXT PRIMARY KEY, verifier TEXT, expires BIGINT, next TEXT);
+    CREATE TABLE IF NOT EXISTS pairing(workspace TEXT PRIMARY KEY, digest TEXT UNIQUE, expires BIGINT);
+    CREATE TABLE IF NOT EXISTS workspace_data(id TEXT PRIMARY KEY, version BIGINT, document TEXT);
+`;
+
+export async function openStorage(directory, connectionString) {
+  if (!connectionString) {
+    const db = new DatabaseSync(join(directory,'accounts.sqlite'));
+    db.exec('PRAGMA journal_mode=WAL;'+schema);
+    return {
+      get: (sql,...args) => db.prepare(sql).get(...args),
+      all: (sql,...args) => db.prepare(sql).all(...args),
+      run: (sql,...args) => db.prepare(sql).run(...args),
+      close: () => db.close()
+    };
+  }
+  const pool = new pg.Pool({ connectionString, max: 8, connectionTimeoutMillis: 8000 });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(82315910)');
+    await client.query(schema);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
+  function query(sql,args) {
+    let index=0;
+    return pool.query(sql.replace(/\?/g,()=>'$'+(++index)),args);
+  }
+  return {
+    get: async (sql,...args) => (await query(sql,args)).rows[0],
+    all: async (sql,...args) => (await query(sql,args)).rows,
+    run: async (sql,...args) => ({ changes:(await query(sql,args)).rowCount }),
+    close: () => pool.end()
+  };
+}
+
+
+export async function allowRequest(storage,name,limit,windowMs) {
+  const now = Date.now();
+  const counter = await storage.get(
+    `INSERT INTO rate_windows VALUES(?,?,1) ON CONFLICT(name) DO UPDATE SET
+      hits=CASE WHEN rate_windows.until_ms<=? THEN 1 ELSE rate_windows.hits+1 END,
+      until_ms=CASE WHEN rate_windows.until_ms<=? THEN excluded.until_ms ELSE rate_windows.until_ms END
+     RETURNING hits`,name,now+windowMs,now,now);
+  return counter.hits<=limit;
+}

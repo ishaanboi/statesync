@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { encodeCarry, decodeCarry, demoSeed, seed, validState, merge } from '../public/model.js';
+
+test('portable checkpoint preserves Unicode drafts and text selections', () => {
+  const state = { ...demoSeed, title: 'Q4 · भारत', draftOrders: '', draftConversion: '📊' };
+  assert.deepEqual(decodeCarry(encodeCarry(state)), state);
+  assert.throws(() => decodeCarry('junk'));
+  assert.throws(() => decodeCarry(encodeCarry({ ...state, selected: 'unknown' })));
+  assert.equal(validState({ ...state, textSelection: { field: 'title', start: -1, end: 4 } }), false);
+  const { textSelection, ...old } = state;
+  assert.equal(validState(old), true);
+});
+
+test('field merge retains independent edits and surfaces competing draft values', () => {
+  const local = { ...seed, title: 'My dashboard', draftOrders: 'Regional', selected: 'orders' };
+  const remote = { ...seed, adjustment: '42', draftOrders: 'Weekly' };
+  const result = merge(seed, local, remote);
+  assert.equal(result.state.title, local.title);
+  assert.equal(result.state.adjustment, remote.adjustment);
+  assert.equal(result.state.selected, 'orders');
+  assert.deepEqual(result.conflicts, [{ key: 'draftOrders', local: 'Regional', remote: 'Weekly', base: null }]);
+});
+
+test('workspace isolation, owner permissions, one-use pairing and durable resume', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'statesync-test-'));
+  let processHandle;
+  let origin;
+  async function start() {
+    processHandle = spawn(process.execPath, ['server.js'], {
+      cwd: new URL('../', import.meta.url), windowsHide: true,
+      env: { ...process.env, DATABASE_URL: process.env.STATESYNC_TEST_DATABASE_URL || '', STATESYNC_SESSION_SECRET: 'isolated-test-secret', HOST: '127.0.0.1', PORT: '0', STATESYNC_DATA_DIR: directory, STATESYNC_DEMO_KEY: 'test-key' }
+    });
+    const lines = createInterface({ input: processHandle.stdout });
+    const [line] = await once(lines, 'line');
+    lines.close();
+    origin = 'http://127.0.0.1:' + line.match(/port (\d+)/)[1];
+  }
+  async function stop() {
+    if (!processHandle || processHandle.exitCode !== null) return;
+    const exited = once(processHandle, 'exit');
+    processHandle.kill();
+    await exited;
+    processHandle = null;
+  }
+  t.after(async () => { await stop(); await rm(directory, { recursive: true, force: true }); });
+  await start();
+  const call = (path, method = 'GET', data, cookie) => fetch(origin + path, {
+    method, headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
+    body: data === undefined ? undefined : JSON.stringify(data)
+  });
+  const cookie = response => response.headers.get('set-cookie').split(';')[0];
+  const create = async () => {
+    const response = await call('/api/workspaces', 'POST', {});
+    assert.equal(response.status, 201);
+    return { path: '/api/w/' + (await response.json()).workspace, owner: cookie(response) };
+  };
+  const a = await create();
+  const b = await create();
+  assert.equal((await call(a.path + '/checkpoint', 'GET', undefined, b.owner)).status, 401);
+  const invite = async () => (await (await call(a.path + '/invite', 'POST', {}, a.owner)).json()).token;
+  const replaced = await invite();
+  const token = await invite();
+  assert.equal((await call(a.path + '/join', 'POST', { token: replaced })).status, 410);
+  assert.equal((await call(b.path + '/join', 'POST', { token })).status, 410);
+  const attempts = await Promise.all([1, 2].map(() => call(a.path + '/join', 'POST', { token })));
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 410]);
+  const editor = cookie(attempts.find(r => r.ok));
+  assert.equal((await call(a.path + '/invite', 'POST', {}, editor)).status, 403);
+  const write = { base: 0, id: '0123456789abcdef', device: 'Phone', deviceId: 'phone-123456789',
+    state: { ...demoSeed, draftOrders: 'By territory' } };
+  assert.equal((await call(a.path + '/checkpoint', 'PUT', write, editor)).status, 200);
+  assert.equal((await (await call(a.path + '/checkpoint', 'PUT', write, editor)).json()).revision, 1);
+  assert.equal((await call(a.path + '/checkpoint', 'PUT', { ...write, id: 'another-12345678' }, a.owner)).status, 409);
+  assert.equal((await (await call(b.path + '/checkpoint', 'GET', undefined, b.owner)).json()).revision, 0);
+  await stop();
+  await start();
+  const resumed = await call(a.path + '/checkpoint', 'GET', undefined, editor);
+  assert.equal(resumed.headers.get('X-StateSync-Role'), 'editor');
+  assert.deepEqual((await resumed.json()).state, write.state);
+  const reset = { ...write, id: 'reset-123456789', base: 1, state: demoSeed, kind: 'reset' };
+  assert.equal((await call(a.path + '/checkpoint', 'PUT', reset, a.owner)).status, 200);
+  const restore = { id: 'restore-123456789', base: 2, source: 1, device: 'Phone', deviceId: write.deviceId };
+  const restored = await (await call(a.path + '/history/restore', 'POST', restore, editor)).json();
+  assert.equal(restored.revision, 3);
+  assert.deepEqual(restored.state, write.state);
+  const untouched = await (await call(b.path + '/history', 'GET', undefined, b.owner)).json();
+  assert.equal(untouched.revision, 0);
+  assert.deepEqual(untouched.checkpoints, []);
+  const legacy = await call('/api/session', 'POST', { key: 'test-key' });
+  assert.equal((await legacy.json()).state.title, seed.title);
+  assert.equal((await call(a.path + '/history', 'GET', undefined, cookie(legacy))).status, 401);
+});

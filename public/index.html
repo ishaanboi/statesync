@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>StateSync | Dashboard studio</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/entry-aurora.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+            <defs>
+              <path id="sync-ribbon" d="M27 156C18 102 54 48 121 28C173 13 224 19 260 45L270 23L292 82L231 83L248 64C216 43 174 38 131 50C77 65 42 106 27 156Z"/>
+              <linearGradient id="sync-metal" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+                <stop stop-color="#174e70"/><stop offset=".2" stop-color="#5499ae"/><stop offset=".46" stop-color="#c4f2fd"/>
+                <stop offset=".57" stop-color="#f6fdff"/><stop offset=".76" stop-color="#83bfda"/><stop offset="1" stop-color="#4984a8"/>
+              </linearGradient>
+              <symbol id="studio-sync" viewBox="0 0 320 260">
+                <g fill="url(#sync-metal)"><use href="#sync-ribbon"/><use href="#sync-ribbon" transform="rotate(180 160 130)"/></g>
+              </symbol>
+            </defs>
+  </svg>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="StateSync home"><svg class="brand-loop" viewBox="0 0 320 260" aria-hidden="true" focusable="false"><use href="#studio-sync"/></svg>StateSync</a>
+    <span class="top-label">Dashboard studio</span>
+    <span id="device-badge" class="device-badge" hidden></span>
+    <button id="handoff-button" class="quiet" hidden>Open on another device</button>
+    <button id="editor-account" class="quiet" hidden>Save to account</button>
+    <button id="activity-button" class="quiet" hidden>Activity</button>
+  </header>
+  <main>
+    <p id="loading" role="status">Opening workspace…</p>
+    <div id="product-home" hidden>
+      <nav class="product-nav" aria-label="StateSync">
+        <a class="product-brand" href="/"><span aria-hidden="true">⟳</span> StateSync</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="/?workspaces&amp;account" id="home-account">Sign in</a>
+        <a href="/?workspaces">Workspace <span aria-hidden="true">↗</span></a>
+      </nav>
+      <section class="product-hero" aria-labelledby="product-name">
+        <p class="product-kicker">The cross-device workspace</p>
+        <h1 id="product-name">
+          <svg class="sync-loop sync-loop-back" viewBox="0 0 320 260" aria-hidden="true" focusable="false">
+
+            <use href="#sync-ribbon" transform="translate(0 5)" fill="#315873"/>
+            <use href="#sync-ribbon" fill="url(#sync-metal)" stroke="#c7f3ff" stroke-opacity=".55" stroke-width=".8"/>
+          </svg>
+          <span class="product-wordmark">StateSync</span>
+          <svg class="sync-loop sync-loop-front" viewBox="0 0 320 260" aria-hidden="true" focusable="false">
+            <use href="#sync-ribbon" transform="translate(0 5) rotate(180 160 130)" fill="#315873"/>
+            <use href="#sync-ribbon" transform="rotate(180 160 130)" fill="url(#sync-metal)" stroke="#dbf8ff" stroke-opacity=".75" stroke-width=".8"/>
+          </svg>
+        </h1>
+        <h2>Switch devices. Keep your place.</h2>
+        <p class="product-copy">Pick up on your phone with the same dashboard, selected widget, and unfinished edit you left on your laptop.</p>
+        <div class="product-actions">
+          <button class="product-primary" id="home-try">Try StateSync</button>
+          <a href="#how-it-works">Learn more <span aria-hidden="true">↓</span></a>
+        </div>
+        <p id="home-error" role="alert"></p>
+      </section>
+      <section id="how-it-works" class="product-story" aria-labelledby="handoff-story-title">
+        <h2 id="handoff-story-title">Continue where you left off.</h2>
+        <p class="product-copy">Try this handoff preview. Change the widget name on the laptop, then resume on the phone to see your draft.</p>
+        <div class="product-devices">
+          <section class="product-laptop" aria-labelledby="laptop-preview-title">
+            <h3 id="laptop-preview-title">Laptop <small>Sales workspace</small></h3>
+            <div class="preview-screen">
+              <p class="preview-step">Layout <span aria-hidden="true">/</span> Orders</p>
+              <div class="preview-chart" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <label for="preview-draft">Widget name</label>
+              <input id="preview-draft" maxlength="120" value="Orders by region" autocomplete="off">
+            </div>
+          </section>
+          <section class="product-phone" aria-labelledby="phone-preview-title">
+            <h3 id="phone-preview-title">Phone <small>Sales workspace</small></h3>
+            <p class="preview-step">Layout <span aria-hidden="true">/</span> Orders</p>
+            <div class="preview-checkpoint" role="status"><strong id="preview-result">1 unfinished draft</strong><p id="preview-caption">Last edited on Laptop</p></div>
+            <button id="preview-resume" type="button">Resume preview <span aria-hidden="true">→</span></button>
+          </section>
+        </div>
+      </section>
+      <section class="product-continuity" aria-label="Offline editing and conflict resolution">
+        <article><h2>Keep editing offline.</h2><p>Your device keeps the draft while you’re disconnected. When you reconnect, your edits sync. To move sooner, carry a checkpoint to a paired device.</p></article>
+        <article><h2>Choose what to keep.</h2><p>If two devices change the same field, see both versions side by side. Pick the value you want to carry forward.</p></article>
+      </section>
+      <footer class="product-footer"><span>StateSync</span><a href="/?workspaces">Open your workspace →</a></footer>
+    </div>
+    <section id="signin" class="signin" hidden>
+      <canvas id="entry-aurora" aria-hidden="true"></canvas>
+      <svg class="aurora-fallback" viewBox="0 0 1600 800" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs>
+          <path id="aurora-wave" d="M-800 496 q200 -100 400 0 t400 0 t400 0 t400 0 t400 0 t400 0 t400 0 t400 0 t400 0"/>
+          <filter id="aurora-halo" x="-10%" y="-150%" width="120%" height="400%"><feGaussianBlur stdDeviation="13"/></filter>
+          <filter id="aurora-core" x="-10%" y="-70%" width="120%" height="240%"><feGaussianBlur stdDeviation="4.5"/></filter>
+        </defs>
+        <g class="aurora-ribbon" fill="none">
+          <use href="#aurora-wave" stroke="#1400ff" stroke-width="39" opacity=".78" filter="url(#aurora-halo)"/>
+          <use href="#aurora-wave" stroke="#0008ff" stroke-width="17" filter="url(#aurora-core)"/>
+        </g>
+      </svg>
+      <div class="entry-access">
+      <a class="entry-brand" href="/" aria-label="StateSync home"><svg class="brand-loop" viewBox="0 0 320 260" aria-hidden="true" focusable="false"><use href="#studio-sync"/></svg>StateSync</a>
+      <div class="entry-card">
+      <h2 id="entry-title">Open your workspace</h2>
+      <p id="entry-help">Explore a demo or use a key to open your shared dashboard.</p>
+      <button id="try-demo" class="primary">Continue as guest</button>
+      <button id="entry-account" class="quiet">Sign in or create account</button>
+      <button id="join-demo" class="primary" hidden>Join this workspace</button>
+      <a id="previous-shared" href="/?shared=1" hidden>Continue your shared workspace →</a>
+      <section id="recent-workspaces" aria-labelledby="recent-heading" hidden>
+        <h2 id="recent-heading">Recent on this device</h2>
+        <ul id="recent-list"></ul>
+      </section>
+      <details id="key-entry"><summary>Open a workspace with a key</summary>
+      <form id="login">
+        <label for="device">Name this device</label>
+        <input id="device" autocomplete="off" maxlength="40" placeholder="Laptop" required>
+        <label for="key">Workspace key</label>
+        <div class="key-field">
+          <input id="key" type="password" autocomplete="current-password" aria-describedby="key-help" required>
+          <button id="toggle-key" type="button" class="quiet" aria-pressed="false" aria-label="Show workspace key">Show</button>
+        </div>
+        <p id="key-help" class="muted">Use the key entered when starting the demo. If someone shared the link, ask them for the key.</p>
+        <button class="primary">Open workspace</button>
+      </form>
+      </details>
+      <p id="login-error" role="alert"></p>
+      </div>
+      </div>
+      <div class="entry-message">
+        <h1>Continue where <em>you left off.</em></h1>
+        <p>Start on your laptop. Pick up the same unfinished edit on your phone.</p>
+      </div>
+    </section>
+    <div id="editor" hidden>
+      <div class="heading">
+        <div><p class="breadcrumb">Workspace / Dashboard setup</p><h1 id="editor-heading" tabindex="-1">Dashboard editor</h1></div>
+        <details id="demo-menu" class="demo-menu">
+          <summary>Demo tools</summary>
+          <div><button id="network" class="quiet" aria-pressed="false">Simulate offline</button><button id="new-demo" class="quiet">Start a new demo</button><button id="reset" class="quiet">Reset demo</button><span id="new-demo-error" role="alert"></span></div>
+        </details>
+      </div>
+      <div class="workbench">
+        <section class="workspace" aria-label="Dashboard workspace">
+          <div class="workspace-toolbar">
+            <span>Editor canvas</span>
+            <nav id="steps" aria-label="Workflow"></nav>
+          </div>
+          <div class="canvas">
+            <section id="resume" class="resume" aria-labelledby="resume-title" hidden>
+              <div class="resume-main">
+                <p id="resume-origin" class="resume-origin"></p>
+                <h2 id="resume-title">Continue where you left off</h2>
+                <button id="resume-open" class="primary">Resume editing</button>
+                <div id="resume-devices" class="device-views"></div>
+              </div>
+              <div class="resume-details">
+                <p id="resume-name" class="resume-name"></p>
+                <dl>
+                  <div><dt>Workflow</dt><dd id="resume-step"></dd></div>
+                  <div><dt>Selected widget</dt><dd id="resume-widget"></dd></div>
+                  <div><dt>Settings</dt><dd id="resume-panel"></dd></div>
+                  <div><dt>Revenue adjustment</dt><dd id="resume-adjustment"></dd></div>
+                </dl>
+                <p id="draft-detail" class="draft-detail"></p>
+                <p id="resume-drafts" class="draft-chip"></p>
+              </div>
+            </section>
+            <div id="canvas-controls">
+              <div class="title-row">
+                <div><label for="title">Dashboard title</label><input id="title" class="title-input" maxlength="120"></div>
+                <div id="status" class="status" role="status" data-mode="idle">Opening workspace…</div>
+              </div>
+              <div id="step-detail" class="step-detail"></div>
+            </div>
+            <div id="cards" class="cards" aria-label="Dashboard widgets"></div>
+          </div>
+        </section>
+        <aside class="rail" aria-label="Editor tools">
+          <section id="inspector-section" class="rail-section" aria-labelledby="inspector-heading">
+            <div id="sheet-grip" class="sheet-grip" aria-hidden="true"><span></span></div>
+            <div class="section-head"><h2 id="inspector-heading">Widget settings</h2><button id="panel" class="quiet" aria-controls="inspector"></button></div>
+            <div id="inspector">
+              <label for="widget-label">Display name</label>
+              <input id="widget-label" maxlength="120">
+              <label for="widget-range">Reporting period</label>
+              <select id="widget-range"></select>
+              <p id="draft-state" class="muted"></p>
+              <div class="inspector-actions">
+                <button id="apply" class="primary">Apply settings</button>
+                <button id="discard-draft" class="quiet" hidden>Discard draft</button>
+                <button id="undo-draft" class="quiet" hidden>Undo discard</button>
+              </div>
+            </div>
+          </section>
+          <section class="rail-section checkpoint" aria-labelledby="checkpoint-heading">
+            <h2 id="checkpoint-heading">Workspace checkpoint</h2>
+            <p id="notice" class="muted" role="status"></p>
+            <dl><div><dt>Waiting to sync</dt><dd id="pending">0</dd></div><div><dt>Last sync</dt><dd id="timestamp">—</dd></div></dl>
+            <details><summary>Checkpoint details</summary><dl><div><dt>Server revision</dt><dd id="revision">—</dd></div></dl></details>
+            <button id="retry" class="quiet">Sync now</button>
+            <button id="open-history" class="quiet">Checkpoints</button>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <dialog id="activity" class="activity" aria-labelledby="activity-title">
+    <div class="section-head"><h2 id="activity-title">Workspace history</h2><button id="activity-close" class="quiet">Close</button></div>
+    <nav class="history-switch" aria-label="History view">
+      <button id="show-events" type="button" aria-controls="events" aria-pressed="true">Activity</button>
+      <button id="show-checkpoints" type="button" aria-controls="history-pane" aria-pressed="false">Checkpoints</button>
+    </nav>
+    <ol id="events" aria-label="Recent workspace activity"></ol>
+    <section id="history-pane" aria-label="Saved checkpoints" hidden>
+      <p id="history-status" class="muted" role="status"></p>
+      <div class="history-actions">
+        <button id="pin-checkpoint" class="primary">Save checkpoint</button>
+        <button id="download-backup" class="quiet">Download backup</button>
+        <button id="import-backup" class="quiet">Open backup file</button>
+        <input id="backup-file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div id="checkpoint-preview" hidden></div>
+      <section id="recovery-section" class="history-section" hidden>
+        <h3>Recovery copies on this device</h3>
+        <ol id="recovery-list"></ol>
+      </section>
+      <section class="history-section">
+        <h3>Shared checkpoints</h3>
+        <ol id="checkpoint-list"></ol>
+      </section>
+    </section>
+  </dialog>
+  <dialog id="handoff" aria-labelledby="handoff-title">
+    <div class="section-head"><h2 id="handoff-title">Open on another device</h2><button id="handoff-close" class="quiet">Close</button></div>
+    <p id="handoff-help">Open this link on your other device and use the same workspace key.</p>
+    <form id="phone-address-form" hidden>
+      <label for="phone-address">Public HTTPS address for this StateSync server</label>
+      <input id="phone-address" type="url" placeholder="https://your-tunnel.trycloudflare.com" required>
+      <button type="submit" class="quiet">Use address</button>
+    </form>
+    <button id="pair-device" class="primary" hidden>Create one-use invite</button>
+    <p id="pair-expiry" class="muted"></p>
+    <canvas id="handoff-qr" role="img" aria-label="QR code for this workspace link" hidden></canvas>
+    <label id="handoff-label" for="handoff-url">Workspace link</label>
+    <input id="handoff-url" readonly>
+    <div class="history-actions"><button id="handoff-copy" class="primary">Copy link</button><button id="handoff-share" class="quiet" hidden>Share link</button></div>
+    <p id="handoff-pending" class="muted" hidden></p>
+    <button id="carry-backup" class="quiet" hidden>Download offline edits</button>
+    <button id="carry-link" class="quiet" hidden>Create offline checkpoint link</button>
+    <p id="handoff-status" class="muted" role="status"></p>
+    <div id="handoff-devices" class="device-views"></div>
+  </dialog>
+  <dialog id="account-dialog" aria-labelledby="account-heading">
+    <form method="dialog" class="account-close"><button aria-label="Close account window">Close</button></form>
+    <h2 id="account-heading">Your account</h2>
+    <p id="account-info"></p>
+    <div id="account-methods">
+      <button type="button" id="email-login" class="primary">Sign in with email</button>
+      <button type="button" id="google-login" class="quiet">Continue with Google</button>
+      <button type="button" id="email-register" class="quiet">Create an account</button>
+      <button type="button" id="account-guest" class="quiet">Continue as guest</button>
+    </div>
+    <form id="account-form" hidden>
+      <label for="account-mode">Account action</label>
+      <select id="account-mode"><option value="login">Sign in</option><option value="register">Create account</option><option value="reset">Reset password</option></select>
+      <label for="account-email">Email</label><input id="account-email" type="email" autocomplete="email" required>
+      <label for="account-password" id="password-label">Password</label><input id="account-password" type="password" minlength="10" maxlength="256" autocomplete="current-password" required>
+      <button type="button" id="mail-code" hidden>Email me a code</button>
+      <label id="recovery-label" hidden><span id="code-title">Recovery code</span><input id="recovery-input" autocomplete="off"></label>
+      <button class="primary" id="account-submit">Sign in</button>
+      <button type="button" id="other-methods" class="quiet">Other sign-in options</button>
+    </form>
+    <section id="account-library" hidden><h3>My workspaces</h3><ul id="account-rooms"></ul>
+      <button id="account-create" class="primary">New workspace</button>
+      <button id="account-save" class="quiet" hidden>Save this workspace</button>
+      <button id="account-export" hidden>Download backup</button>
+      <button id="account-logout" class="quiet">Sign out</button>
+    </section>
+    <p id="account-status" role="status"></p>
+    <label id="recovery-output" hidden>Keep this private code to reset your password<input readonly></label>
+  </dialog>
+  <dialog id="conflict" aria-labelledby="conflict-title" aria-describedby="conflict-description">
+    <form id="resolution">
+      <h2 id="conflict-title">Choose which edits to keep</h2>
+      <p id="conflict-description">Two devices changed the same fields. Choose a value for each field to continue syncing.</p>
+      <p id="merge-summary" class="merge-summary"></p>
+      <div id="choices"></div>
+      <div class="dialog-actions"><button type="button" id="later" class="quiet">Decide later</button><button class="primary">Save choices</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
