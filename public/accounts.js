@@ -79,7 +79,8 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     $('account-heading').textContent=current?'Your account':'Continue to StateSync';
     $('account-library').hidden=!current;
     $('entry-account').textContent=current?'My workspaces':'Sign in or create account';
-    $('editor-account').textContent=current?'My workspaces':'Save to account';
+    $('editor-account').setAttribute('aria-label',current?'My workspaces':'Save to account');
+    $('editor-account').dataset.label=current?'My workspaces':'Save to account';
     $('try-demo').textContent=current?'New workspace':'Continue as guest';
     $('account-info').textContent=current?current.email:'Save your workspace and resume it on another device.';
     $('google-login').disabled=!googleEnabled;

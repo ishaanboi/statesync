@@ -83,6 +83,22 @@ for (const [id, widget] of Object.entries(widgets)) {
   labels[draftRangeKey(id)] = `${widget.title} unfinished reporting period`;
 }
 
+const dock = document.querySelector('.workspace-dock');
+const dockMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function resetDock() {
+  dock.querySelectorAll('.dock-item').forEach(item => item.style.removeProperty('--dock-scale'));
+}
+dock.addEventListener('pointermove', event => {
+  if (dockMotion.matches || event.pointerType !== 'mouse') return;
+  dock.querySelectorAll('.dock-item').forEach(item => {
+    const rect = item.getBoundingClientRect();
+    const distance = Math.abs(event.clientX - (rect.left + rect.width / 2));
+    item.style.setProperty('--dock-scale', String(1 + 0.32 * Math.max(0, 1 - distance / 125)));
+  });
+});
+dock.addEventListener('pointerleave', resetDock);
+dockMotion.addEventListener('change', resetDock);
+
 const mobile = matchMedia('(max-width: 670px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const entryCard = document.querySelector('.entry-card');

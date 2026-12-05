@@ -22,14 +22,15 @@
               </symbol>
             </defs>
   </svg>
-  <header class="topbar">
-    <a class="brand" href="/" aria-label="StateSync home"><svg class="brand-loop" viewBox="0 0 320 260" aria-hidden="true" focusable="false"><use href="#studio-sync"/></svg>StateSync</a>
-    <span class="top-label">Dashboard studio</span>
-    <span id="device-badge" class="device-badge" hidden></span>
-    <button id="handoff-button" class="quiet" hidden>Open on another device</button>
-    <button id="editor-account" class="quiet" hidden>Save to account</button>
-    <details class="account-menu" id="editor-profile" hidden><summary aria-label="Account menu"><span class="account-avatar"></span></summary><div class="account-popover"><span class="account-address"></span><a href="/?library">My workspaces</a><button class="menu-logout">Sign out</button></div></details>
-    <button id="activity-button" class="quiet" hidden>Activity</button>
+  <header class="topbar" aria-label="Workspace navigation">
+    <nav class="workspace-dock" aria-label="Workspace actions">
+      <a class="brand dock-item" href="/" aria-label="Workspaces" data-label="Workspaces"><svg class="brand-loop" viewBox="0 0 320 260" aria-hidden="true"><use href="#studio-sync"/></svg></a>
+      <span id="device-badge" class="device-badge" hidden></span>
+      <button id="handoff-button" class="dock-item" aria-label="Open on another device" data-label="Open on another device" hidden><span aria-hidden="true">↗</span></button>
+      <button id="editor-account" class="dock-item" aria-label="Save to account" data-label="Save to account" hidden><span aria-hidden="true">▣</span></button>
+      <button id="activity-button" class="dock-item" aria-label="Activity" data-label="Activity" hidden><span aria-hidden="true">◷</span></button>
+      <details class="account-menu dock-item" id="editor-profile" hidden><summary aria-label="Account menu" data-label="Account"><span class="account-avatar"></span></summary><div class="account-popover"><span class="account-address"></span><a href="/?library">My workspaces</a><button class="menu-logout">Sign out</button></div></details>
+    </nav>
   </header>
   <main>
     <p id="loading" role="status">Opening workspace…</p>
