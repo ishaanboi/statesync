@@ -93,7 +93,7 @@ dock.addEventListener('pointermove', event => {
   dock.querySelectorAll('.dock-item').forEach(item => {
     const rect = item.getBoundingClientRect();
     const distance = Math.abs(event.clientX - (rect.left + rect.width / 2));
-    item.style.setProperty('--dock-scale', String(1 + 0.32 * Math.max(0, 1 - distance / 125)));
+    item.style.setProperty('--dock-scale', String(1 + 0.65 * Math.max(0, 1 - distance / 180)));
   });
 });
 dock.addEventListener('pointerleave', resetDock);

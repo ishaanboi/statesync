@@ -401,3 +401,11 @@ main:has(#product-home:not([hidden])) { width: 100%; padding: 0; }
 @media (min-width:671px) {
   .workspace-dock { width:min(640px,calc(100vw - 48px)); justify-content:space-evenly; }
 }
+
+.workspace-dock .dock-item { transform:translateY(calc((1 - var(--dock-scale)) * 16px)) scale(var(--dock-scale)); transform-origin:center bottom; transition:transform .28s cubic-bezier(.2,1.4,.35,1),border-color .2s,background .2s; }
+.workspace-dock .dock-item:hover,.workspace-dock .dock-item:focus-visible { --dock-scale:1.5; }
+.workspace-dock .brand-loop { color:#b7e7f7; }
+.entry-brand .brand-loop { color:#8ed4f4; }
+@media (prefers-reduced-motion:reduce) {
+  .workspace-dock .dock-item,.workspace-dock .dock-item:hover,.workspace-dock .dock-item:focus-visible { transform:none; transition:none; }
+}
