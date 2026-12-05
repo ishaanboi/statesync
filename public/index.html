@@ -32,6 +32,17 @@
   </header>
   <main>
     <p id="loading" role="status">Opening workspace…</p>
+    <section id="library-page" class="library-page" hidden>
+      <nav class="library-nav"><a href="/" class="library-brand">⟳ <span>StateSync</span></a><div><span id="library-email"></span><button id="library-logout" class="quiet">Sign out</button></div></nav>
+      <div class="library-content">
+        <p class="library-eyebrow">YOUR WORKSPACE</p>
+        <div class="library-intro"><div><h1>Pick up where<br><span>you left off.</span></h1><p>Your dashboards and unfinished work, ready when you are.</p></div><button id="library-create" class="primary">New workspace <span aria-hidden="true">↗</span></button></div>
+        <div class="library-heading"><h2>My workspaces</h2><span id="library-count"></span></div>
+        <div id="library-entries" class="library-grid"></div>
+        <div id="library-empty" class="library-empty" hidden><div class="library-empty-icon" aria-hidden="true">↗</div><h3>Your first workspace awaits.</h3><p>Create a dashboard and pick up your work on any device.</p><button id="library-empty-create" class="primary">Create workspace</button></div>
+        <p id="library-status" role="status"></p>
+      </div>
+    </section>
     <div id="product-home" hidden>
       <nav class="product-nav" aria-label="StateSync">
         <a class="product-brand" href="/"><span aria-hidden="true">⟳</span> StateSync</a>

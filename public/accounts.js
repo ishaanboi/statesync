@@ -33,6 +33,43 @@ export async function identify() {
 }
 export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
   const dialog=$('account-dialog'), status=$('account-status');
+  const params = new URLSearchParams(location.search);
+  const library = params.has('library');
+  async function showLibrary() {
+    $('loading').hidden=true;
+    $('signin').hidden=true;
+    $('product-home').hidden=true;
+    document.querySelector('.topbar').hidden=true;
+    $('library-page').hidden=false;
+    $('library-email').textContent=current.email;
+    document.title='My workspaces | StateSync';
+    try {
+      const {entries}=await api('/api/account/workspaces');
+      $('library-count').textContent=entries.length ? entries.length + (entries.length===1?' workspace':' workspaces') : '';
+      $('library-empty').hidden=Boolean(entries.length);
+      $('library-entries').replaceChildren(...entries.map(item=>{
+        const link=document.createElement('a');
+        link.href=roomURL(item.workspace);
+        link.className='library-item';
+        const icon=document.createElement('span'); icon.className='library-item-icon'; icon.textContent='▦';
+        const title=document.createElement('h3'); title.textContent=item.title || 'Untitled dashboard';
+        const detail=document.createElement('p'); detail.textContent=item.step+(item.device?' · '+item.device:'');
+        const footer=document.createElement('span'); footer.className='library-item-footer'; footer.textContent='Open workspace  ↗';
+        link.append(icon,title,detail,footer);
+        return link;
+      }));
+    } catch(error) { $('library-status').textContent=error.message; }
+  }
+  async function newWorkspace() {
+    try { const result=await api('/api/workspaces',{}); location.assign(roomURL(result.workspace)); }
+    catch(error) { $('library-status').textContent=error.message; }
+  }
+  $('library-create').onclick=newWorkspace;
+  $('library-empty-create').onclick=newWorkspace;
+  $('library-logout').onclick=async()=>{
+    try { await api('/api/account/logout',{}); storeUser(null); location.replace('/?workspaces'); }
+    catch(error) { $('library-status').textContent=error.message; }
+  };
 
   async function refresh() {
     $('account-methods').hidden=Boolean(current);
@@ -64,7 +101,7 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     status.textContent='';
     refresh().catch(fail);
   }
-  $('entry-account').onclick=open;
+  $('entry-account').onclick=()=>current ? location.assign('/?library') : open();
   $('editor-account').onclick=open;
   $('account-mode').onchange=()=>{
     const mode=$('account-mode'),reset=mode.value==='reset';
@@ -123,7 +160,8 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
       if (workspace && hasState()) {sessionStorage.setItem(pendingKey,workspace); await saveWorkspace();}
       await refresh();
       status.textContent=workspace && hasState()?'Workspace saved to your account.':'Signed in.';
-      dialog.addEventListener('close',()=>location.reload(),{once:true});
+      dialog.addEventListener('close',()=>location.assign('/?library'),{once:true});
+      if (!result.recoveryCode) location.assign('/?library');
     } catch(error) {fail(error); if(current) refresh().catch(fail);}
     finally {submit.disabled=false;}
   };
@@ -162,7 +200,10 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
   $('home-account').textContent=current?'My workspaces':'Sign in';
   const returning=Boolean(workspace && current && sessionStorage.getItem(pendingKey)===workspace);
   if (new URLSearchParams(location.search).has('authError')) {open(); status.textContent='Sign-in did not finish. Try again.';}
-  else if (!workspace && new URLSearchParams(location.search).has('workspaces') && (current || new URLSearchParams(location.search).has('account'))) open();
+  else if (library && current) showLibrary();
+  else if (library && !current) location.replace('/?workspaces&account');
+  else if (!workspace && params.has('workspaces') && current) location.replace('/?library');
+  else if (!workspace && params.has('workspaces') && params.has('account')) open();
   else { $('entry-account').textContent=current?'My workspaces':'Sign in or create account'; $('try-demo').textContent=current?'New workspace':'Continue as guest';}
   return returning ? saveWorkspace().catch(error=>{open();fail(error);}) : Promise.resolve();
 }

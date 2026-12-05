@@ -177,7 +177,8 @@ try {
   await nextDevice.locator('#account-email').fill('judge@example.test');
   await nextDevice.locator('#account-password').fill('example passphrase for test');
   await nextDevice.locator('#account-submit').click();
-  await nextDevice.locator('#account-rooms a').click();
+  await nextDevice.waitForURL('**/?library');
+  await nextDevice.locator('.library-item').click();
   await nextDevice.locator('#resume-open').click();
   assert.equal(await nextDevice.locator('#widget-label').inputValue(),'Account draft');
   const reset = await nextDevice.request.post('http://127.0.0.1:'+port+'/api/account/reset',{data:{email:'judge@example.test',password:'replacement password',recoveryCode}});

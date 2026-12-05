@@ -1291,6 +1291,7 @@ function activate(remote) {
 
 async function start() {
   const params = new URLSearchParams(location.search);
+  if (params.has('library')) return;
   if (!workspace && !carryToken && !params.has('shared') && !params.has('workspaces')) {
     $('loading').hidden = true;
     $('product-home').hidden = false;
