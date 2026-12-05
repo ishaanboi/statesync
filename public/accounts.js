@@ -72,6 +72,7 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
   };
 
   async function refresh() {
+    renderProfile();
     $('account-methods').hidden=Boolean(current);
     $('account-form').hidden=true;
     $('account-guest').hidden=Boolean(workspace && !hasState());
@@ -103,6 +104,25 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
   }
   $('entry-account').onclick=()=>current ? location.assign('/?library') : open();
   $('editor-account').onclick=open;
+  function renderProfile() {
+    $('editor-profile').hidden=!current || !workspace;
+    document.querySelectorAll('.account-address').forEach(item=>{item.textContent=current?.email || '';});
+    document.querySelectorAll('.account-avatar').forEach(avatar=>{
+      avatar.replaceChildren();
+      if (current?.picture) {
+        const image=document.createElement('img');
+        image.src=current.picture;
+        image.alt='';
+        image.referrerPolicy='no-referrer';
+        image.onerror=()=>{avatar.textContent=(current.email || '?')[0].toUpperCase();};
+        avatar.append(image);
+      } else avatar.textContent=(current?.email || '?')[0].toUpperCase();
+    });
+  }
+  renderProfile();
+  document.querySelectorAll('.menu-logout').forEach(button=>{
+    button.onclick=()=>workspace ? $('account-logout').click() : $('library-logout').click();
+  });
   $('account-mode').onchange=()=>{
     const mode=$('account-mode'),reset=mode.value==='reset';
     $('account-submit').textContent=mode.selectedOptions[0].textContent;

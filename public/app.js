@@ -1081,6 +1081,7 @@ $('handoff-button').onclick = () => {
   $('carry-link').hidden = !pending;
   renderDeviceViews($('handoff-devices'));
   $('handoff').showModal();
+  if (workspace && accessRole === 'owner' && !offline && navigator.onLine) $('pair-device').click();
 };
 $('carry-backup').onclick = () => $('download-backup').click();
 $('carry-link').onclick = () => {

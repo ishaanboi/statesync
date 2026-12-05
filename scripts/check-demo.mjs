@@ -52,7 +52,6 @@ try {
   assert.equal(await loopback.locator('#handoff-qr').isVisible(), false);
   await loopback.locator('#phone-address').fill('https://phone.example.test');
   await loopback.getByRole('button', { name: 'Use address' }).click();
-  await loopback.locator('#pair-device').click();
   await loopback.waitForFunction(() => document.getElementById('handoff-url').value.includes('#invite='));
   const phoneURL = new URL(await loopback.locator('#handoff-url').inputValue());
   assert.equal(phoneURL.origin, 'https://phone.example.test');
@@ -74,7 +73,6 @@ try {
   await laptop.locator('#widget-label').evaluate(input => input.setSelectionRange(2, 8, 'backward'));
   await waitForSync(laptop);
   await laptop.locator('#handoff-button').click();
-  await laptop.locator('#pair-device').click();
   await laptop.waitForFunction(() => document.getElementById('handoff-url').value.includes('#invite='));
   assert.equal(await laptop.locator('#handoff-qr').isVisible(), true);
   await phone.goto(await laptop.locator('#handoff-url').inputValue());

@@ -28,12 +28,13 @@
     <span id="device-badge" class="device-badge" hidden></span>
     <button id="handoff-button" class="quiet" hidden>Open on another device</button>
     <button id="editor-account" class="quiet" hidden>Save to account</button>
+    <details class="account-menu" id="editor-profile" hidden><summary aria-label="Account menu"><span class="account-avatar"></span></summary><div class="account-popover"><span class="account-address"></span><a href="/?library">My workspaces</a><button class="menu-logout">Sign out</button></div></details>
     <button id="activity-button" class="quiet" hidden>Activity</button>
   </header>
   <main>
     <p id="loading" role="status">Opening workspace…</p>
     <section id="library-page" class="library-page" hidden>
-      <nav class="library-nav"><a href="/" class="library-brand">⟳ <span>StateSync</span></a><div><span id="library-email"></span><button id="library-logout" class="quiet">Sign out</button></div></nav>
+      <nav class="library-nav"><a href="/" class="library-brand">⟳ <span>StateSync</span></a><div><span id="library-email"></span><details class="account-menu" id="library-profile"><summary aria-label="Account menu"><span class="account-avatar"></span></summary><div class="account-popover"><span class="account-address"></span><button class="menu-logout">Sign out</button></div></details><button id="library-logout" hidden>Sign out</button></div></nav>
       <div class="library-content">
         <p class="library-eyebrow">YOUR WORKSPACE</p>
         <div class="library-intro"><div><h1>Pick up where<br><span>you left off.</span></h1><p>Your dashboards and unfinished work, ready when you are.</p></div><button id="library-create" class="primary">New workspace <span aria-hidden="true">↗</span></button></div>
@@ -254,6 +255,7 @@
       <button type="submit" class="quiet">Use address</button>
     </form>
     <button id="pair-device" class="primary" hidden>Create one-use invite</button>
+    <p class="muted">To sync a guest device, open this same workspace using its one-use invite. A guest workspace started separately is independent.</p>
     <p id="pair-expiry" class="muted"></p>
     <canvas id="handoff-qr" role="img" aria-label="QR code for this workspace link" hidden></canvas>
     <label id="handoff-label" for="handoff-url">Workspace link</label>

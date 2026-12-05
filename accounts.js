@@ -30,7 +30,7 @@ export function accounts(storage, env = process.env) {
     setCookie(req,res,'ss_account',value,age);
   }
   function user(req) {
-    return get('SELECT users.id,email FROM sessions JOIN users ON users.id=sessions."user" WHERE digest=? AND expires>?',hash(cookie(req,'ss_account')),Date.now());
+    return get('SELECT users.id,users.email,user_profiles.picture FROM sessions JOIN users ON users.id=sessions."user" LEFT JOIN user_profiles ON users.id=user_profiles.id WHERE digest=? AND expires>?',hash(cookie(req,'ss_account')),Date.now());
   }
   const role = async (id,ws) => id && (await get('SELECT role FROM members WHERE "user"=? AND workspace=?',id,ws))?.role;
   const owned = async ws => Boolean(await get("SELECT 1 FROM members WHERE workspace=? AND role='owner'",ws));
@@ -50,7 +50,7 @@ export function accounts(storage, env = process.env) {
       const ws=url.searchParams.get('workspace');
       await run('INSERT INTO oauth_flows VALUES(?,?,?,?)',state,verifier,Date.now()+600000,/^[a-f0-9]{32}$/.test(ws || '')?'/?workspace='+ws:'/?workspaces');
       setCookie(req,res,'ss_flow',state,600,'Lax');
-      const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email',state,
+      const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',state,
         code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url'),prompt:'select_account'});
       return redirect(res,'https://accounts.google.com/o/oauth2/v2/auth?'+params);
     }
@@ -72,7 +72,14 @@ export function accounts(storage, env = process.env) {
         if (!profile.sub || !profile.email || profile.email_verified!==true) throw Error();
         const identity='google:'+profile.sub;
         await run('INSERT INTO users(id,identity,email) VALUES(?,?,?) ON CONFLICT(identity) DO UPDATE SET email=excluded.email',token(),identity,profile.email);
-        await login(req,res,(await get('SELECT id FROM users WHERE identity=?',identity)).id);
+        const googleUser = await get('SELECT id FROM users WHERE identity=?',identity);
+        let picture = null;
+        try {
+          const url = new URL(profile.picture);
+          if (url.protocol === 'https:' && (url.hostname === 'googleusercontent.com' || url.hostname.endsWith('.googleusercontent.com'))) picture = url.href;
+        } catch { /* Accounts without a picture use an initial. */ }
+        await run('INSERT INTO user_profiles(id,picture) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET picture=excluded.picture',googleUser.id,picture);
+        await login(req,res,googleUser.id);
         return redirect(res,flow.next);
       } catch { return redirect(res,flow.next+'&authError=retry'); }
     }

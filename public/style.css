@@ -367,3 +367,15 @@ main:has(#product-home:not([hidden])) { width: 100%; padding: 0; }
 #library-status { color:#ffbc9f; }
 @media(max-width:670px) { .library-nav { padding:22px 20px; } #library-email { display:none; } .library-content { padding:70px 20px; } .library-intro { align-items:start; flex-direction:column; padding-bottom:65px; } }
 @media(prefers-reduced-motion:reduce) { .library-item { transition:none; } }
+
+.account-menu { position:relative; margin-left:auto; }
+.library-nav .account-menu { margin-left:0; }
+.account-menu summary { cursor:pointer; list-style:none; border-radius:50%; }
+.account-menu summary::-webkit-details-marker { display:none; }
+.account-menu summary:focus-visible { outline:2px solid #9bdff3; outline-offset:3px; }
+.account-avatar { display:grid; place-items:center; width:38px; height:38px; overflow:hidden; border-radius:50%; background:#244964; color:#fff; font-size:15px; font-weight:700; }
+.account-avatar img { width:100%; height:100%; object-fit:cover; }
+.account-popover { position:absolute; right:0; top:calc(100% + 10px); z-index:20; min-width:210px; display:grid !important; gap:12px !important; padding:16px; background:#151a23; color:#eef4ff; border:1px solid #394353; border-radius:14px; box-shadow:0 14px 40px #0009; }
+.account-popover .account-address { overflow-wrap:anywhere; color:#aebccc; font-size:12px; }
+.account-popover a,.account-popover button { color:#e9f2ff; font-size:14px; text-align:left; }
+.account-popover button { background:transparent; border:0; padding:0; cursor:pointer; }
