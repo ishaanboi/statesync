@@ -101,23 +101,24 @@ dockMotion.addEventListener('change', resetDock);
 
 const mobile = matchMedia('(max-width: 670px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const entryCard = document.querySelector('.entry-card');
-function lightCardEdge(event) {
-  const rect = entryCard.getBoundingClientRect();
-  const dx = event.clientX - rect.left - rect.width / 2;
-  const dy = event.clientY - rect.top - rect.height / 2;
-  const proximity = Math.min(1, Math.max(Math.abs(dx) / (rect.width / 2), Math.abs(dy) / (rect.height / 2)));
-  entryCard.style.setProperty('--entry-pointer-angle', (Math.atan2(dy, dx) * 180 / Math.PI + 90) + 'deg');
-  entryCard.style.setProperty('--entry-glow-strength', String(.35 + .65 * proximity));
+for (const card of document.querySelectorAll('.entry-card, .entry-message')) {
+  function lightCardEdge(event) {
+    const rect = card.getBoundingClientRect();
+    const dx = event.clientX - rect.left - rect.width / 2;
+    const dy = event.clientY - rect.top - rect.height / 2;
+    const proximity = Math.min(1, Math.max(Math.abs(dx) / (rect.width / 2), Math.abs(dy) / (rect.height / 2)));
+    card.style.setProperty('--entry-pointer-angle', (Math.atan2(dy, dx) * 180 / Math.PI + 90) + 'deg');
+    card.style.setProperty('--entry-glow-strength', String(.35 + .65 * proximity));
+  }
+  function releaseCardEdge() {
+    card.style.removeProperty('--entry-pointer-angle');
+    card.style.removeProperty('--entry-glow-strength');
+  }
+  card.addEventListener('pointermove', lightCardEdge, { passive: true });
+  card.addEventListener('pointerdown', lightCardEdge, { passive: true });
+  card.addEventListener('pointerleave', releaseCardEdge);
+  card.addEventListener('pointercancel', releaseCardEdge);
 }
-function releaseCardEdge() {
-  entryCard.style.removeProperty('--entry-pointer-angle');
-  entryCard.style.removeProperty('--entry-glow-strength');
-}
-entryCard.addEventListener('pointermove', lightCardEdge, { passive: true });
-entryCard.addEventListener('pointerdown', lightCardEdge, { passive: true });
-entryCard.addEventListener('pointerleave', releaseCardEdge);
-entryCard.addEventListener('pointercancel', releaseCardEdge);
 const sheet = $('inspector-section');
 const sheetGrip = $('sheet-grip');
 const deviceDefault = mobile.matches ? 'Phone' : 'Laptop';

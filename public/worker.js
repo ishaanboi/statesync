@@ -1,4 +1,4 @@
-const cacheName = 'statesync-shell-v24';
+const cacheName = 'statesync-shell-v25';
 const shell = ['/', '/app.js', '/accounts.js', '/model.js', '/history.js', '/vendor/qrcode.js', '/style.css', '/entry-aurora.js',
   '/fonts/outfit-light.woff2', '/fonts/inter-latin.woff2'];
 self.addEventListener('install', event => {

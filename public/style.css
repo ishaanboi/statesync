@@ -214,7 +214,7 @@ main:has(#signin:not([hidden])) { max-width: none; width: 100%; padding: 0; }
   initial-value: 315deg;
 }
 @keyframes entry-rim-sweep { to { --entry-idle-angle: 675deg; } }
-.entry-card {
+.entry-card, .entry-message {
   --entry-light: var(--entry-pointer-angle, var(--entry-idle-angle, 315deg));
   --entry-glow-strength: .65;
   position: relative;
@@ -228,7 +228,7 @@ main:has(#signin:not([hidden])) { max-width: none; width: 100%; padding: 0; }
       #403c5d 85deg 265deg, #7967c7 307deg, #79e2fb 341deg, #deffff) border-box;
   animation: entry-rim-sweep 9s linear infinite;
 }
-.entry-card::before {
+.entry-card::before, .entry-message::before {
   content: ""; position: absolute; inset: -14px; border-radius: calc(1.65rem + 14px);
   pointer-events: none; z-index: -1;
   border: 14px solid transparent;
@@ -238,8 +238,8 @@ main:has(#signin:not([hidden])) { max-width: none; width: 100%; padding: 0; }
   opacity: var(--entry-glow-strength);
   transition: opacity .18s ease;
 }
-.entry-card:focus-within { --entry-glow-strength: .95; }
-@media (prefers-reduced-motion: reduce) { .entry-card { animation: none; } }
+.entry-card:focus-within, .entry-message:focus-within { --entry-glow-strength: .95; }
+@media (prefers-reduced-motion: reduce) { .entry-card, .entry-message { animation: none; } }
 #entry-title { font-size: clamp(1.65rem, 3vw, 2.25rem); letter-spacing: -.05em; line-height: 1.12; }
 #entry-help { color: #c8c6db; margin: .65rem 0 1.6rem; }
 #signin .primary { width: 100%; background: #a5e7ed; border-color: transparent; color: #10213c; min-height: 46px; }
@@ -408,4 +408,18 @@ main:has(#product-home:not([hidden])) { width: 100%; padding: 0; }
 .entry-brand .brand-loop { color:#8ed4f4; }
 @media (prefers-reduced-motion:reduce) {
   .workspace-dock .dock-item,.workspace-dock .dock-item:hover,.workspace-dock .dock-item:focus-visible { transform:none; transition:none; }
+}
+
+
+/* Entry screen */
+@media (min-width: 801px) {
+  #signin { grid-template-columns:minmax(0, 29rem) minmax(0, 39rem); gap:clamp(3rem, 7vw, 8rem); }
+  .entry-card { padding:clamp(2rem, 3.2vw, 3rem); }
+  .entry-message { min-height:23rem; display:flex; flex-direction:column; justify-content:center; }
+}
+.entry-brand { font-family:Outfit,Inter,sans-serif; font-weight:300; font-size:1.75rem; letter-spacing:-.035em; }
+#entry-title { font-family:Outfit,Inter,sans-serif; font-weight:300; font-size:clamp(2rem,3.5vw,3rem); letter-spacing:-.035em; }
+.entry-message { border-color:transparent; background:radial-gradient(ellipse at 0% 0%,#60578a44,transparent 58%) padding-box,linear-gradient(145deg,#252832,#111319 80%) padding-box,conic-gradient(from var(--entry-light),#deffff,#8baeff 19deg,#7865b7 45deg,#403c5d 85deg 265deg,#7967c7 307deg,#79e2fb 341deg,#deffff) border-box; }
+@media (max-width:800px) {
+  .entry-message { border:1px solid transparent; background:radial-gradient(ellipse at 0% 0%,#60578a44,transparent 58%) padding-box,linear-gradient(145deg,#252832,#111319 80%) padding-box,conic-gradient(from var(--entry-light),#deffff,#8baeff 19deg,#7865b7 45deg,#403c5d 85deg 265deg,#7967c7 307deg,#79e2fb 341deg,#deffff) border-box; padding:2rem 1.5rem; }
 }
