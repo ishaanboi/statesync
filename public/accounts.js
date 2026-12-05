@@ -92,11 +92,36 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
 
   }
   const fail=error=>{status.textContent=error.message || 'Reconnect and try again.';};
+  const originalDialogParent = dialog.parentElement;
   function open() {
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      if (!workspace) {
+        document.querySelector('.entry-card').append(dialog);
+        $('entry-options').hidden=true;
+        dialog.classList.add('account-inline');
+        dialog.show();
+      } else {
+        originalDialogParent.append(dialog);
+        dialog.classList.remove('account-inline');
+        dialog.showModal();
+      }
+    }
     status.textContent='';
-    refresh().catch(fail);
+    refresh().then(()=>{
+      if (dialog.classList.contains('account-inline') && !current) {
+        $('account-form').before($('google-login'));
+        emailForm('login');
+      }
+    }).catch(fail);
   }
+  dialog.addEventListener('close',()=>{
+    if (dialog.classList.contains('account-inline')) {
+      $('account-methods').append($('google-login'));
+      $('entry-options').hidden=false;
+      dialog.classList.remove('account-inline');
+      originalDialogParent.append(dialog);
+    }
+  });
   $('entry-account').onclick=()=>current ? location.assign('/?library') : open();
   $('editor-account').onclick=async()=>{
     if (!current) { open(); return; }
@@ -148,7 +173,11 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
   $('email-register').onclick=()=>emailForm('register');
   $('other-methods').onclick=()=>{
     $('account-form').reset();
-    open();
+    if (dialog.classList.contains('account-inline')) {
+      $('account-methods').prepend($('google-login'));
+      $('account-form').hidden=true;
+      $('account-methods').hidden=false;
+    } else open();
     $('email-login').focus();
   };
   $('account-guest').onclick=()=>{

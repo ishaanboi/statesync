@@ -171,7 +171,6 @@ try {
   const nextDevice = await browser.newPage();
   await nextDevice.goto(origin+'/?workspaces');
   await nextDevice.locator('#entry-account').click();
-  await nextDevice.getByRole('button',{name:'Sign in with email'}).click();
   await nextDevice.locator('#account-email').fill('judge@example.test');
   await nextDevice.locator('#account-password').fill('example passphrase for test');
   await nextDevice.locator('#account-submit').click();

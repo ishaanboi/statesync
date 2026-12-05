@@ -423,3 +423,15 @@ main:has(#product-home:not([hidden])) { width: 100%; padding: 0; }
 @media (max-width:800px) {
   .entry-message { border:1px solid transparent; background:radial-gradient(ellipse at 0% 0%,#60578a44,transparent 58%) padding-box,linear-gradient(145deg,#252832,#111319 80%) padding-box,conic-gradient(from var(--entry-light),#deffff,#8baeff 19deg,#7865b7 45deg,#403c5d 85deg 265deg,#7967c7 307deg,#79e2fb 341deg,#deffff) border-box; padding:2rem 1.5rem; }
 }
+
+#account-dialog.account-inline[open] { position:relative; inset:auto; display:block; width:100%; max-width:none; max-height:none; margin:0; padding:0; overflow:visible; background:transparent; border:0; box-shadow:none; color:#f5f7ff; }
+.account-inline .account-close { margin-bottom:1.4rem; }
+.account-inline .account-close button { border:0; background:transparent; color:#b9d8eb; padding:0; }
+.account-inline #account-heading { font:300 clamp(2rem,3.5vw,3rem)/1.1 Outfit,Inter,sans-serif; letter-spacing:-.035em; }
+.account-inline #account-info { color:#c8c6db; margin:.8rem 0 1.8rem; }
+.account-inline #account-methods,.account-inline #account-form { gap:.85rem; }
+.account-inline #account-methods button,.account-inline #account-form button { min-height:48px; width:100%; }
+.account-inline #account-form label { color:#d6dcec; font-size:.85rem; }
+.account-inline #account-form input,.account-inline #account-form select { min-height:46px; }
+.account-inline #account-status { color:#ffd4ae; }
+.account-inline > #google-login { width:100%; min-height:48px; margin-bottom:1.25rem; }
