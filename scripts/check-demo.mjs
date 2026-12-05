@@ -160,7 +160,7 @@ try {
   await accountPage.locator('#account-email').fill('judge@example.test');
   await accountPage.locator('#account-password').fill('example passphrase for test');
   await accountPage.locator('#account-submit').click();
-  await accountPage.locator('#account-rooms a').waitFor();
+  await accountPage.locator('.account-library-link').waitFor();
   const recoveryCode = await accountPage.locator('#recovery-output input').inputValue();
   assert.ok(recoveryCode.length > 30);
   await accountPage.locator('#account-logout').click();

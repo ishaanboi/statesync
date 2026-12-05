@@ -89,13 +89,7 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     const {entries}=await api('/api/account/workspaces');
 
     $('account-save').hidden=!workspace || !hasState() || entries.some(item=>item.workspace===workspace);
-    $('account-rooms').replaceChildren(...entries.map(item=>{
-      const li=document.createElement('li'), link=document.createElement('a');
-      link.href=roomURL(item.workspace);
-      link.textContent=item.title+' · '+item.step+(item.device?' · '+item.device:'');
-      li.append(link); return li;
-    }));
-    if (!entries.length) $('account-rooms').textContent='Your saved workspaces will appear here.';
+
   }
   const fail=error=>{status.textContent=error.message || 'Reconnect and try again.';};
   function open() {
@@ -104,7 +98,15 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     refresh().catch(fail);
   }
   $('entry-account').onclick=()=>current ? location.assign('/?library') : open();
-  $('editor-account').onclick=open;
+  $('editor-account').onclick=async()=>{
+    if (!current) { open(); return; }
+    try {
+      await prepare();
+      const {entries}=await api('/api/account/workspaces');
+      if (entries.some(item=>item.workspace===workspace)) location.assign('/?library');
+      else open();
+    } catch(error) { open(); fail(error); }
+  };
   function renderProfile() {
     $('editor-profile').hidden=!current || !workspace;
     document.querySelectorAll('.account-address').forEach(item=>{item.textContent=current?.email || '';});
@@ -196,9 +198,6 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
   $('account-save').onclick=async()=>{
     try {await prepare(); await saveWorkspace(); await refresh();status.textContent='Workspace saved.';} catch(error){fail(error);}
   };
-  $('account-create').onclick=async()=>{
-    try {await prepare(); const result=await api('/api/workspaces',{});location.assign(roomURL(result.workspace));} catch(error){fail(error);}
-  };
   $('account-logout').onclick=async()=>{
     try {
       await prepare();
@@ -209,7 +208,7 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
       await api('/api/account/logout',{});
       storeUser(null);
       location.replace('/?workspaces');
-    } catch(error){fail(error);}
+    } catch(error){ if (!dialog.open) dialog.showModal(); fail(error); }
   };
   $('account-export').onclick=()=>{
     $('download-backup').click();
