@@ -80,6 +80,8 @@ try {
   await phone.locator('#resume-open').waitFor();
   assert.match(await phone.locator('#draft-detail').innerText(), /Regional forecast/);
   await phone.locator('#resume-open').click();
+  await phone.locator('#presence-list').getByText('Guest (you)').waitFor();
+  await laptop.waitForFunction(() => document.querySelectorAll('#presence-list .presence-person').length === 2, null, { timeout: 20000 });
   const selection = await phone.evaluate(() => {
     const input = document.activeElement;
     return [input.id, input.selectionStart, input.selectionEnd, input.selectionDirection];

@@ -5,6 +5,8 @@ import pg from 'pg';
 const schema = `
     CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, identity TEXT UNIQUE, email TEXT, salt TEXT, password TEXT, recovery TEXT);
     CREATE TABLE IF NOT EXISTS user_profiles(id TEXT PRIMARY KEY, picture TEXT);
+    CREATE TABLE IF NOT EXISTS user_display_names(id TEXT PRIMARY KEY, display_name TEXT);
+    CREATE TABLE IF NOT EXISTS workspace_presence(workspace TEXT, session_id TEXT, display_name TEXT, picture TEXT, device TEXT, last_seen BIGINT, PRIMARY KEY(workspace,session_id));
     CREATE TABLE IF NOT EXISTS challenges(identity TEXT, purpose TEXT, digest TEXT, expires BIGINT, PRIMARY KEY(identity,purpose));
     CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY, "user" TEXT, expires BIGINT);
     CREATE TABLE IF NOT EXISTS members("user" TEXT, workspace TEXT, role TEXT, PRIMARY KEY("user",workspace));

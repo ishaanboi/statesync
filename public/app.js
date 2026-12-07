@@ -625,6 +625,7 @@ function unlock() {
   $('editor').hidden = true;
   $('editor').classList.remove('resume-preview');
   $('device-badge').hidden = true;
+  $('presence-card').hidden = true;
   $('editor-account').hidden = true;
   $('handoff-button').hidden = true;
   $('activity-button').hidden = true;
@@ -659,6 +660,8 @@ function openEditor(message) {
 }
 
 function showDevice() {
+  $('presence-card').hidden = !workspace;
+  updatePresence();
   $('editor-account').hidden = !workspace;
   $('device-badge').textContent = device;
   $('device-badge').hidden = false;
@@ -1331,6 +1334,47 @@ window.addEventListener('scroll', () => {
 window.addEventListener('online', () => { historyUI.update(); sync(); });
 window.addEventListener('offline', () => { status(); historyUI.update(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+let presenceBusy = false;
+async function updatePresence() {
+  if (!workspace || !local || $('presence-card').hidden || document.hidden || presenceBusy) return;
+  if (offline || !navigator.onLine) {
+    $('presence-count').textContent = '';
+    $('presence-status').textContent = 'Offline · presence unavailable';
+    $('presence-list').replaceChildren();
+    return;
+  }
+  presenceBusy = true;
+  try {
+    const response = await request('/api/presence','POST',{session:documentId,device});
+    if (!response.ok) throw new Error('Presence unavailable');
+    const {participants,serverTime} = await response.json();
+    $('presence-count').textContent = participants.filter(person => serverTime - Number(person.last_seen) < 45000).length + ' active';
+    $('presence-status').textContent = 'Updates while this workspace is open';
+    $('presence-list').replaceChildren(...participants.map(person => {
+      const item=element('li','presence-person');
+      const avatar=element('span','presence-avatar');
+      if (person.picture) {
+        const image=element('img');
+        image.src=person.picture;
+        image.alt='';
+        image.referrerPolicy='no-referrer';
+        image.onerror=()=>{avatar.textContent=person.display_name[0].toUpperCase();};
+        avatar.append(image);
+      } else avatar.textContent=person.display_name[0].toUpperCase();
+      const detail=element('span','presence-detail');
+      const name=person.display_name+(person.session_id===documentId?' (you)':'');
+      const state=serverTime-Number(person.last_seen)<45000?'Active':'Recently seen';
+      detail.append(element('strong','',name),element('small','',person.device+' · '+state));
+      item.append(avatar,detail);
+      return item;
+    }));
+  } catch {
+    $('presence-status').textContent = 'Presence temporarily unavailable';
+  } finally { presenceBusy = false; }
+}
+setInterval(updatePresence, 15000);
+window.addEventListener('online',updatePresence);
+document.addEventListener('visibilitychange',()=>{if (!document.hidden) updatePresence();});
 setInterval(sync, 4000);
 
 function previewCarriedCheckpoint() {

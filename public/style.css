@@ -475,3 +475,14 @@ main:has(#product-home:not([hidden])) { width: 100%; padding: 0; }
 .legend-dot { display:inline-block; width:8px; height:8px; border-radius:50%; }
 @media(max-width:1050px) { .dashboard-analytics { grid-template-columns:1fr; } }
 @media(max-width:670px) { #editor .workbench { grid-template-columns:1fr; } #editor .cards { grid-template-columns:1fr; } .dashboard-section-heading { margin-top:1.6rem; } .dashboard-trend,.dashboard-breakdown { padding:1.15rem; } #trend-chart { height:140px; } #editor .card { min-height:180px; } }
+
+.presence-head { display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+#presence-count { font-size:.72rem; color:#87dbbe; white-space:nowrap; }
+#presence-status { font-size:.75rem; }
+#presence-list { list-style:none; padding:0; margin:.8rem 0 0; display:grid; gap:.85rem; }
+.presence-person { display:flex; align-items:center; gap:.75rem; min-width:0; }
+.presence-avatar { width:34px; height:34px; flex:none; display:grid; place-items:center; overflow:hidden; border-radius:50%; background:#273d51; color:#bcecf7; font-size:.85rem; font-weight:700; }
+.presence-avatar img { width:100%; height:100%; object-fit:cover; }
+.presence-detail { display:grid; min-width:0; gap:.15rem; }
+.presence-detail strong { color:#eef5fb; font-size:.83rem; overflow-wrap:anywhere; }
+.presence-detail small { color:#91a5b5; font-size:.72rem; }

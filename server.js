@@ -137,12 +137,26 @@ async function handle(req, res) {
     res.setHeader('Set-Cookie','ss_access=; Path=/api/w/'+id+'/; HttpOnly; SameSite=Strict; Max-Age=0');
     return json(res,200,{ok:true});
   }
-  if (!['/api/checkpoint', '/api/history', '/api/history/restore', '/api/activity', '/api/invite'].includes(path)) {
+  if (!['/api/checkpoint', '/api/history', '/api/history/restore', '/api/activity', '/api/invite', '/api/presence'].includes(path)) {
     return json(res, 404, { message: 'Page not found.' });
   }
   const role = membership || guestRole;
   if (!role) return json(res, 401, { message: 'Open this workspace using a new invite.' });
   res.setHeader('X-StateSync-Role', role);
+  if (path === '/api/presence') {
+    if (!scoped || req.method !== 'POST') return json(res,405,{message:'Method not allowed.'});
+    const data = await body(req);
+    if (!/^[a-f0-9]{32}$/.test(data?.session || '') || typeof data?.device !== 'string' || data.device.length > 40)
+      return json(res,400,{message:'Invalid session.'});
+    const now = Date.now();
+    const displayName = account ? (account.display_name || account.email.split('@')[0]).slice(0,80) : 'Guest';
+    await storage.run('DELETE FROM workspace_presence WHERE last_seen<?',now-120000);
+    await storage.run(`INSERT INTO workspace_presence(workspace,session_id,display_name,picture,device,last_seen) VALUES(?,?,?,?,?,?)
+      ON CONFLICT(workspace,session_id) DO UPDATE SET display_name=excluded.display_name,picture=excluded.picture,device=excluded.device,last_seen=excluded.last_seen`,
+      id,data.session,displayName,account?.picture || null,data.device.trim() || 'Device',now);
+    const participants = await storage.all('SELECT session_id,display_name,picture,device,last_seen FROM workspace_presence WHERE workspace=? AND last_seen>=? ORDER BY last_seen DESC LIMIT 50',id,now-120000);
+    return json(res,200,{participants,serverTime:now});
+  }
   if (path === '/api/invite') {
     if (!scoped || role !== 'owner') return json(res, 403, { message: 'The device that created this demo can invite another device.' });
     if (req.method !== 'POST' || !(await body(req))) return json(res, 400, { message: 'Expected an invite request.' });

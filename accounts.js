@@ -30,7 +30,7 @@ export function accounts(storage, env = process.env) {
     setCookie(req,res,'ss_account',value,age);
   }
   function user(req) {
-    return get('SELECT users.id,users.email,user_profiles.picture FROM sessions JOIN users ON users.id=sessions."user" LEFT JOIN user_profiles ON users.id=user_profiles.id WHERE digest=? AND expires>?',hash(cookie(req,'ss_account')),Date.now());
+    return get('SELECT users.id,users.email,user_profiles.picture,user_display_names.display_name FROM sessions JOIN users ON users.id=sessions."user" LEFT JOIN user_profiles ON users.id=user_profiles.id LEFT JOIN user_display_names ON users.id=user_display_names.id WHERE digest=? AND expires>?',hash(cookie(req,'ss_account')),Date.now());
   }
   const role = async (id,ws) => id && (await get('SELECT role FROM members WHERE "user"=? AND workspace=?',id,ws))?.role;
   const owned = async ws => Boolean(await get("SELECT 1 FROM members WHERE workspace=? AND role='owner'",ws));
@@ -79,6 +79,8 @@ export function accounts(storage, env = process.env) {
           if (url.protocol === 'https:' && (url.hostname === 'googleusercontent.com' || url.hostname.endsWith('.googleusercontent.com'))) picture = url.href;
         } catch { /* Accounts without a picture use an initial. */ }
         await run('INSERT INTO user_profiles(id,picture) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET picture=excluded.picture',googleUser.id,picture);
+        const displayName = typeof profile.name === 'string' ? profile.name.trim().slice(0,80) : '';
+        await run('INSERT INTO user_display_names(id,display_name) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET display_name=excluded.display_name',googleUser.id,displayName);
         await login(req,res,googleUser.id);
         return redirect(res,flow.next);
       } catch { return redirect(res,flow.next+'&authError=retry'); }
