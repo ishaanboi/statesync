@@ -435,3 +435,43 @@ main:has(#product-home:not([hidden])) { width: 100%; padding: 0; }
 .account-inline #account-form input,.account-inline #account-form select { min-height:46px; }
 .account-inline #account-status { color:#ffd4ae; }
 .account-inline > #google-login { width:100%; min-height:48px; margin-bottom:1.25rem; }
+
+/* Dashboard editor */
+#editor { max-width:1500px; margin:0 auto; }
+#editor .heading { margin:1.8rem 0 2rem; }
+#editor-heading { font-family:Outfit,Inter,sans-serif; font-weight:300; font-size:clamp(2.4rem,4.5vw,4.2rem); letter-spacing:-.045em; }
+#editor .breadcrumb { color:#8499ad; }
+#editor .workbench { grid-template-columns:minmax(0,1fr) minmax(245px,290px); gap:1.25rem; }
+#editor .workspace { background:#0c1016; border-color:#283341; border-radius:20px; }
+#editor .workspace-toolbar { padding:.5rem 1.35rem; border-bottom:1px solid #26313d; color:#95a9bc; }
+#editor .canvas { background:none; padding:clamp(1.2rem,3vw,2.5rem); }
+#editor .title-input { border:0; border-bottom:1px solid #334152; border-radius:0; background:transparent; padding:.4rem 0 .6rem; font-family:Outfit,Inter,sans-serif; font-weight:300; font-size:clamp(1.8rem,3vw,2.5rem); }
+.dashboard-section-heading { display:flex; justify-content:space-between; align-items:end; gap:1rem; margin:2.4rem 0 1rem; }
+.dashboard-section-heading h2,.analytics-heading h2 { font-size:1.22rem; color:#f3f7fc; }
+.dashboard-section-heading > span,#trend-period { font-size:.78rem; color:#91a5b8; }
+.dashboard-kicker { margin:0 0 .55rem; font-size:.64rem; font-weight:700; letter-spacing:.15em; color:#7192ac; }
+#editor .cards { gap:.85rem; }
+#editor .card { position:relative; padding:1.3rem; min-height:225px; border:1px solid #293849; border-radius:16px; background:#131c28; box-shadow:none; }
+#editor .card[data-selected="true"] { border-color:#9ce3f1; box-shadow:0 0 0 1px #9ce3f145; background:#172737; }
+#editor .card-select { font-size:.94rem; color:#c4d4e2; }
+#editor .value { font-family:Outfit,Inter,sans-serif; font-weight:300; font-size:2.15rem; }
+#editor .chart { height:62px; opacity:.8; }
+#editor .chart span { background:#4d819c; border-radius:2px 2px 0 0; }
+#editor .card[data-selected="true"] .chart span { background:#90d7ea; }
+#editor .rail-section { border-color:#293849; border-radius:16px; background:#121a24; padding:1.3rem; }
+#editor .checkpoint { border-top:2px solid #75b9d1; }
+.dashboard-analytics { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr); gap:.85rem; margin-top:1rem; }
+.dashboard-trend,.dashboard-breakdown { min-width:0; padding:1.5rem; border:1px solid #293849; border-radius:16px; background:#101822; }
+.analytics-heading { display:flex; justify-content:space-between; align-items:end; gap:1rem; }
+.chart-explanation { color:#8398ab; font-size:.78rem; margin:.7rem 0 1.5rem; }
+#trend-chart { display:block; width:100%; height:190px; }
+.chart-axis { display:flex; justify-content:space-between; margin-top:.55rem; color:#758b9e; font-size:.72rem; }
+.breakdown-content { display:flex; align-items:center; gap:1.3rem; min-height:190px; }
+.breakdown-chart { flex:none; width:140px; height:140px; border-radius:50%; display:grid; place-items:center; }
+.breakdown-chart > span { display:grid; place-items:center; width:96px; height:96px; border-radius:50%; background:#101822; text-align:center; font-size:.7rem; line-height:1.4; color:#a9c1d3; }
+#breakdown-legend { flex:1; list-style:none; padding:0; margin:0; display:grid; gap:1rem; font-size:.78rem; }
+#breakdown-legend li { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.legend-label { display:flex; align-items:center; gap:.5rem; color:#adbfce; }
+.legend-dot { display:inline-block; width:8px; height:8px; border-radius:50%; }
+@media(max-width:1050px) { .dashboard-analytics { grid-template-columns:1fr; } }
+@media(max-width:670px) { #editor .workbench { grid-template-columns:1fr; } #editor .cards { grid-template-columns:1fr; } .dashboard-section-heading { margin-top:1.6rem; } .dashboard-trend,.dashboard-breakdown { padding:1.15rem; } #trend-chart { height:140px; } #editor .card { min-height:180px; } }

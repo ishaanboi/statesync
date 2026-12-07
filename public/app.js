@@ -492,6 +492,58 @@ function render({ restoreScroll = false, focus } = {}) {
     }
     return card;
   }));
+  const selectedData = widgetData(local, local.selected);
+  const trend = selectedData.bars;
+  const canvas = $('trend-chart');
+  const drawing = canvas.getContext('2d');
+  canvas.width = 900;
+  canvas.height = 300;
+  drawing.clearRect(0, 0, canvas.width, canvas.height);
+  drawing.strokeStyle = '#263443';
+  drawing.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    const y = 24 + i * 80;
+    drawing.beginPath();
+    drawing.moveTo(0, y);
+    drawing.lineTo(900, y);
+    drawing.stroke();
+  }
+  const points = trend.map((value, index) => ({
+    x: 18 + index * 864 / Math.max(1, trend.length - 1),
+    y: 270 - value * 2.35
+  }));
+  drawing.beginPath();
+  points.forEach((point, index) => index ? drawing.lineTo(point.x, point.y) : drawing.moveTo(point.x, point.y));
+  drawing.strokeStyle = '#8cd9f1';
+  drawing.lineWidth = 4;
+  drawing.lineJoin = 'round';
+  drawing.stroke();
+  for (const point of points) {
+    drawing.beginPath();
+    drawing.arc(point.x, point.y, 5, 0, Math.PI * 2);
+    drawing.fillStyle = '#a4e6f5';
+    drawing.fill();
+  }
+  const selectedTitle = local[local.selected] || widgets[local.selected].title;
+  $('trend-heading').textContent = selectedTitle + ' trend';
+  $('trend-period').textContent = local[rangeKey(local.selected)];
+  canvas.setAttribute('aria-label', selectedTitle + ' sample trend for ' + local[rangeKey(local.selected)] + '. Values: ' + trend.join(', '));
+  const groups = [0, 0, 0];
+  trend.forEach((value, index) => { groups[Math.min(2, Math.floor(index * 3 / trend.length))] += value; });
+  const total = groups.reduce((sum, value) => sum + value, 0);
+  const first = groups[0] / total * 100;
+  const second = (groups[0] + groups[1]) / total * 100;
+  $('breakdown-chart').style.background = `conic-gradient(#9ce3f1 0 ${first}%, #4389bc ${first}% ${second}%, #7773c9 ${second}% 100%)`;
+  $('breakdown-chart').setAttribute('aria-label', 'Sample trend distribution: ' + groups.map((value, index) => ['Early', 'Middle', 'Late'][index] + ' ' + Math.round(value / total * 100) + '%').join(', '));
+  $('breakdown-legend').replaceChildren(...groups.map((value, index) => {
+    const item = element('li');
+    const label = element('span', 'legend-label', ['Early', 'Middle', 'Late'][index]);
+    const dot = element('i', 'legend-dot');
+    dot.style.background = ['#9ce3f1', '#4389bc', '#7773c9'][index];
+    label.prepend(dot);
+    item.append(label, element('strong', '', Math.round(value / total * 100) + '%'));
+    return item;
+  }));
   const detail = $('step-detail');
   if (local.step === 'Data') {
     const row = element('div', 'calculation');

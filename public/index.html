@@ -191,7 +191,21 @@
               </div>
               <div id="step-detail" class="step-detail"></div>
             </div>
+            <div class="dashboard-section-heading"><div><p class="dashboard-kicker">SAMPLE SALES DATA</p><h2>Overview</h2></div><span>Choose a widget to edit</span></div>
             <div id="cards" class="cards" aria-label="Dashboard widgets"></div>
+            <div class="dashboard-analytics">
+              <section class="dashboard-trend" aria-labelledby="trend-heading">
+                <div class="analytics-heading"><div><p class="dashboard-kicker">SELECTED WIDGET</p><h2 id="trend-heading">Trend</h2></div><span id="trend-period"></span></div>
+                <p class="chart-explanation">Relative trend across the selected reporting period</p>
+                <canvas id="trend-chart" role="img"></canvas>
+                <div class="chart-axis"><span>Earlier</span><span>Later</span></div>
+              </section>
+              <section class="dashboard-breakdown" aria-labelledby="breakdown-heading">
+                <div class="analytics-heading"><div><p class="dashboard-kicker">SAMPLE TREND</p><h2 id="breakdown-heading">Period breakdown</h2></div></div>
+                <p class="chart-explanation">Share of the displayed trend by period</p>
+                <div class="breakdown-content"><div id="breakdown-chart" class="breakdown-chart" role="img"><span>Trend<br>distribution</span></div><ul id="breakdown-legend"></ul></div>
+              </section>
+            </div>
           </div>
         </section>
         <aside class="rail" aria-label="Editor tools">
