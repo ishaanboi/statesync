@@ -615,7 +615,7 @@ async function request(path = '/api/checkpoint', method = 'GET', data) {
   const response = await fetch(url, { method, cache: 'no-store', signal: AbortSignal.timeout(7000),
     headers: { ...identityHeader(), ...(data && {'Content-Type':'application/json'}) }, body: data && JSON.stringify(data) });
   const role = response.headers.get('X-StateSync-Role');
-  if (role) accessRole = role;
+  if (role) { accessRole = role; if (!$('editor').hidden) $('access-button').hidden = !workspace || role !== 'owner'; }
   return response;
 }
 
@@ -629,6 +629,8 @@ function unlock() {
   $('editor-account').hidden = true;
   $('handoff-button').hidden = true;
   $('activity-button').hidden = true;
+  $('access-button').hidden = true;
+  $('locked-backup').hidden = !local;
   $('signin').hidden = false;
   $('previous-shared').hidden = Boolean(workspace) || !local;
   showRecentWorkspaces();
@@ -667,6 +669,7 @@ function showDevice() {
   $('device-badge').hidden = false;
   $('handoff-button').hidden = false;
   $('activity-button').hidden = false;
+  $('access-button').hidden = !workspace || accessRole !== 'owner';
 }
 
 function showResume() {
@@ -1248,6 +1251,57 @@ $('resume-open').onclick = () => {
     }
   }
   sync();
+};
+$('locked-backup').onclick = () => $('download-backup').click();
+async function loadAccess() {
+  const response=await request('/api/access');
+  const result=await response.json();
+  if (!response.ok) throw new Error(result.message);
+  const select=$('access-limit');
+  const value=result.max == null ? '' : String(result.max);
+  if (value && ![...select.options].some(option=>option.value===value)) select.add(new Option(value,value));
+  select.value=value;
+  $('access-status').textContent=result.count + (result.count===1?' participant':' participants');
+  const people=[...result.accounts.map(person=>({...person,type:'account'})),...result.guests.map(person=>({...person,type:'guest'}))];
+  $('access-list').replaceChildren(...people.map(person=>{
+    const row=element('li','access-person');
+    const info=element('span','access-person-info');
+    const role=person.role==='owner'?'Owner':person.type==='guest'?'Guest device':'Member';
+    const seen=person.last_seen ? (Date.now()-Number(person.last_seen)<45000?'Active':'Recently seen') : 'Offline';
+    info.append(element('strong','',person.label || 'Guest'),element('small','',role+' · '+seen));
+    row.append(info);
+    if (person.role!=='owner') {
+      const remove=button('Remove',async()=>{
+        remove.disabled=true;
+        try {
+          const response=await request('/api/access','POST',{action:'remove',type:person.type,id:person.id});
+          const result=await response.json();
+          if (!response.ok) throw new Error(result.message);
+          await loadAccess();
+        } catch(error) { $('access-status').textContent=error.message; remove.disabled=false; }
+      },'quiet');
+      row.append(remove);
+    }
+    return row;
+  }));
+}
+$('access-button').onclick=async()=>{
+  $('access-dialog').showModal();
+  try {await loadAccess();} catch(error){$('access-status').textContent=error.message;}
+};
+$('access-close').onclick=()=>$('access-dialog').close();
+$('access-limit-form').onsubmit=async event=>{
+  event.preventDefault();
+  const submit=event.submitter; submit.disabled=true;
+  try {
+    const value=$('access-limit').value;
+    const response=await request('/api/access','POST',{action:'limit',max:value ? Number(value) : null});
+    const result=await response.json();
+    if (!response.ok) throw new Error(result.message);
+    await loadAccess();
+    $('access-status').textContent+=' · Limit saved';
+  } catch(error){$('access-status').textContent=error.message;}
+  finally {submit.disabled=false;}
 };
 $('activity-button').onclick = () => { historyUI.open('events'); sync(); };
 $('open-history').onclick = () => historyUI.open('checkpoints');

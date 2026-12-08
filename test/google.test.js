@@ -15,7 +15,7 @@ test('Google callback uses the Render origin and issues a session for the return
   const store = accounts(storage, {
     RENDER_EXTERNAL_URL: origin, GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret'
   });
-  const server = createServer((req,res) => store.handle(req,res,new URL(req.url,origin),store.user(req)));
+  const server = createServer(async (req,res) => store.handle(req,res,new URL(req.url,origin),await store.user(req)));
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));

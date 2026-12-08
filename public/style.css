@@ -486,3 +486,11 @@ main:has(#product-home:not([hidden])) { width: 100%; padding: 0; }
 .presence-detail { display:grid; min-width:0; gap:.15rem; }
 .presence-detail strong { color:#eef5fb; font-size:.83rem; overflow-wrap:anywhere; }
 .presence-detail small { color:#91a5b5; font-size:.72rem; }
+
+#access-dialog { width:min(30rem,calc(100vw - 2rem)); border-radius:1.2rem; }
+#access-limit-form { display:grid; gap:.6rem; margin:1rem 0 1.5rem; }
+#access-list { list-style:none; margin:0; padding:0; display:grid; gap:.6rem; }
+.access-person { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.8rem; border:1px solid #334254; border-radius:.8rem; }
+.access-person-info { display:grid; gap:.2rem; overflow-wrap:anywhere; }
+.access-person-info small { color:#a2b7c7; }
+#locked-backup { width:100%; margin-top:.5rem; }

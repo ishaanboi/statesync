@@ -28,6 +28,7 @@
       <span id="device-badge" class="device-badge" hidden></span>
       <button id="handoff-button" class="dock-item" aria-label="Open on another device" data-label="Open on another device" hidden><span aria-hidden="true">↗</span></button>
       <button id="editor-account" class="dock-item" aria-label="Save to account" data-label="Save to account" hidden><span aria-hidden="true">▣</span></button>
+      <button id="access-button" class="dock-item" aria-label="Manage access" data-label="Manage access" hidden><span aria-hidden="true">♙</span></button>
       <button id="activity-button" class="dock-item" aria-label="Activity" data-label="Activity" hidden><span aria-hidden="true">◷</span></button>
       <details class="account-menu dock-item" id="editor-profile" hidden><summary aria-label="Account menu" data-label="Account"><span class="account-avatar"></span></summary><div class="account-popover"><span class="account-address"></span><a href="/?library">My workspaces</a><button class="menu-logout">Sign out</button></div></details>
     </nav>
@@ -121,6 +122,7 @@
       <h2 id="entry-title">Open your workspace</h2>
       <p id="entry-help">Explore a demo or use a key to open your shared dashboard.</p>
       <button id="try-demo" class="primary">Continue as guest</button>
+      <button id="locked-backup" class="quiet" hidden>Download local backup</button>
       <button id="entry-account" class="quiet">Sign in or create account</button>
       <button id="join-demo" class="primary" hidden>Join this workspace</button>
       <a id="previous-shared" href="/?shared=1" hidden>Continue your shared workspace →</a>
@@ -242,6 +244,12 @@
       </div>
     </div>
   </main>
+  <dialog id="access-dialog" aria-labelledby="access-title">
+    <div class="section-head"><h2 id="access-title">Manage access</h2><button id="access-close" class="quiet">Close</button></div>
+    <p class="muted">Set how many people or guest devices can join this workspace.</p>
+    <form id="access-limit-form"><label for="access-limit">Maximum participants</label><select id="access-limit"><option value="">No limit</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>10</option><option>20</option><option>50</option><option>100</option></select><button class="primary">Save limit</button></form>
+    <h3>Participants</h3><p id="access-status" role="status"></p><ul id="access-list"></ul>
+  </dialog>
   <dialog id="activity" class="activity" aria-labelledby="activity-title">
     <div class="section-head"><h2 id="activity-title">Workspace history</h2><button id="activity-close" class="quiet">Close</button></div>
     <nav class="history-switch" aria-label="History view">

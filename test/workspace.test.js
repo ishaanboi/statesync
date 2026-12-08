@@ -71,7 +71,7 @@ test('workspace isolation, owner permissions, one-use pairing and durable resume
   assert.equal((await call(b.path + '/join', 'POST', { token })).status, 410);
   const attempts = await Promise.all([1, 2].map(() => call(a.path + '/join', 'POST', { token })));
   assert.deepEqual(attempts.map(r => r.status).sort(), [200, 410]);
-  const editor = cookie(attempts.find(r => r.ok));
+  let editor = cookie(attempts.find(r => r.ok));
   assert.equal((await call(a.path + '/invite', 'POST', {}, editor)).status, 403);
   const sharedSession = 'a'.repeat(32);
   const firstPresence = await call(a.path + '/presence', 'POST', { session: sharedSession, device: 'Owner' }, a.owner);
@@ -85,6 +85,22 @@ test('workspace isolation, owner permissions, one-use pairing and durable resume
   for (let i = 0; i < 95; i++) await call('/api/account/login','POST',{email:'blocked@example.test',password:'x'});
   const other = await call('/api/account/register','POST',{email:'unblocked@example.test',password:'long enough password'});
   assert.equal(other.status, 200);
+  let access = await (await call(a.path + '/access','GET',undefined,a.owner)).json();
+  assert.equal(access.count, 2);
+  assert.equal((await call(a.path + '/access','POST',{action:'limit',max:2},a.owner)).status,200);
+  const fullToken=await invite();
+  assert.equal((await call(a.path + '/join','POST',{token:fullToken})).status,409);
+  const guest=access.guests.find(person=>person.role==='editor');
+  assert.ok(guest);
+  assert.equal((await call(a.path + '/access','POST',{action:'remove',type:'guest',id:guest.id},editor)).status,403);
+  assert.equal((await call(a.path + '/access','POST',{action:'remove',type:'guest',id:guest.id},a.owner)).status,200);
+  assert.equal((await call(a.path + '/checkpoint','GET',undefined,editor)).status,401);
+  const newJoin=await call(a.path + '/join','POST',{token:fullToken});
+  assert.equal(newJoin.status,200);
+  const rejoined=cookie(newJoin);
+  assert.equal((await call(a.path + '/checkpoint','GET',undefined,rejoined)).status,200);
+  assert.equal((await call(a.path + '/checkpoint','GET',undefined,editor)).status,401);
+  editor = rejoined;
   const write = { base: 0, id: '0123456789abcdef', device: 'Phone', deviceId: 'phone-123456789',
     state: { ...demoSeed, draftOrders: 'By territory' } };
   assert.equal((await call(a.path + '/checkpoint', 'PUT', write, editor)).status, 200);

@@ -45,24 +45,38 @@ function sign(value) {
   return createHmac('sha256', secret).update(value).digest('hex');
 }
 
-function grant(req, res, id, role) {
+function grant(req, res, id, role, credential) {
   const expiry = Date.now() + sessionAge * 1000;
-  const claims = [id, role, expiry].join('.');
+  const claims = [id, role, expiry, ...(credential ? [credential] : [])].join('.');
   const path = id === 'legacy' ? '/api/' : '/api/w/' + id + '/';
   const secure = req.socket.encrypted || process.env.STATESYNC_SECURE_COOKIE === '1' ? '; Secure' : '';
   res.setHeader('Set-Cookie', 'ss_access=' + claims + '.' + sign(claims) + '; Path=' + path +
     '; HttpOnly; SameSite=Strict; Max-Age=' + sessionAge + secure);
 }
 
-function roleFor(req, id) {
+function guestGrant(req, id) {
   for (const cookie of (req.headers.cookie || '').split(/;\s*/)) {
     if (!cookie.startsWith('ss_access=')) continue;
-    const [workspace, role, expiry, mac] = cookie.slice(10).split('.');
-    if (workspace !== id || !['owner','editor'].includes(role) || !(Number(expiry) > Date.now()) ||
-        !/^[0-9a-f]{64}$/.test(mac || '')) continue;
-    if (timingSafeEqual(Buffer.from(mac,'hex'), Buffer.from(sign([id,role,expiry].join('.')),'hex'))) return role;
+    const parts = cookie.slice(10).split('.');
+    const [workspace, role, expiry] = parts;
+    const mac = parts.at(-1);
+    const claims = parts.slice(0,-1).join('.');
+    if (![4,5].includes(parts.length) || workspace !== id || !['owner','editor'].includes(role) ||
+        !(Number(expiry) > Date.now()) || !/^[0-9a-f]{64}$/.test(mac || '')) continue;
+    if (timingSafeEqual(Buffer.from(mac,'hex'),Buffer.from(sign(claims),'hex')))
+      return {role,credential:digest(cookie).toString('hex')};
   }
   return null;
+}
+function roleFor(req,id) { return guestGrant(req,id)?.role || null; }
+async function accessSummary(db,id) {
+  const setting=await db.get('SELECT max_users FROM workspace_access_settings WHERE workspace=?',id);
+  const accounts=await db.all('SELECT members."user" AS id,members.role,users.email,user_display_names.display_name FROM members JOIN users ON users.id=members."user" LEFT JOIN user_display_names ON user_display_names.id=users.id WHERE workspace=?',id);
+  const guests=await db.all('SELECT credential AS id,role,label FROM guest_members WHERE workspace=? AND revoked=0',id);
+  const recent=await db.all('SELECT presence_owners.kind,presence_owners.principal,MAX(workspace_presence.last_seen) AS last_seen FROM presence_owners JOIN workspace_presence ON workspace_presence.workspace=presence_owners.workspace AND workspace_presence.session_id=presence_owners.session_id WHERE presence_owners.workspace=? AND workspace_presence.last_seen>=? GROUP BY presence_owners.kind,presence_owners.principal',id,Date.now()-120000);
+  for (const person of accounts) person.last_seen=recent.find(item=>item.kind==='account' && item.principal===person.id)?.last_seen || null;
+  for (const person of guests) person.last_seen=recent.find(item=>item.kind==='guest' && item.principal===person.id)?.last_seen || null;
+  return {max:setting?.max_users || null,accounts,guests,count:accounts.length+guests.length};
 }
 
 const assets = new Map(Object.entries({
@@ -110,11 +124,34 @@ async function handle(req, res) {
   if (join && req.method === 'POST') {
     const data = await body(req);
     const hash = typeof data?.token === 'string' ? digest(data.token).toString('hex') : '';
-    const invite = await storage.get('DELETE FROM pairing WHERE digest=? AND workspace=? AND expires>? RETURNING workspace AS id',hash,join[1],Date.now());
-    if (!invite) return json(res, 410, { message: 'This invite expired or was used. Ask the first device for a new invite.' });
-    if (account) await accountStore.add(account.id, invite.id, 'editor');
-    else grant(req, res, invite.id, roleFor(req,invite.id) === 'owner' && !(await accountStore.owned(invite.id)) ? 'owner' : 'editor');
-    return json(res, 200, { workspace: invite.id });
+    const id=join[1];
+    const existingGuest=guestGrant(req,id);
+    const nonce=randomBytes(16).toString('hex');
+    const expiry=Date.now()+sessionAge*1000;
+    const claims=[id,'editor',expiry,nonce].join('.');
+    const guestCookie='ss_access='+claims+'.'+sign(claims);
+    const guestId=digest(guestCookie).toString('hex');
+    const outcome=await storage.transaction(async db=>{
+      const invite=await db.get('SELECT workspace FROM pairing WHERE digest=? AND workspace=? AND expires>?',hash,id,Date.now());
+      if (!invite) return 'expired';
+      const summary=await accessSummary(db,id);
+      const already=account && summary.accounts.some(member=>member.id===account.id);
+      if (!already && summary.max && summary.count>=summary.max) return 'full';
+      if (account) {
+        await db.run('INSERT INTO members VALUES(?,?,?) ON CONFLICT("user",workspace) DO NOTHING',account.id,id,'editor');
+        if (existingGuest) await db.run('UPDATE guest_members SET revoked=1 WHERE workspace=? AND credential=?',id,existingGuest.credential);
+      } else await db.run('INSERT INTO guest_members(workspace,credential,role,label,revoked) VALUES(?,?,?,?,0)',id,guestId,'editor','Guest');
+      const consumed=await db.run('DELETE FROM pairing WHERE digest=? AND workspace=?',hash,id);
+      if (!consumed.changes) throw new Error('Invite already used');
+      return 'joined';
+    },id);
+    if (outcome==='expired') return json(res,410,{message:'This invite expired or was used. Ask the first device for a new invite.'});
+    if (outcome==='full') return json(res,409,{message:'This workspace is full. Ask the host to increase the limit.'});
+    if (!account) {
+      const secure=req.socket.encrypted || process.env.STATESYNC_SECURE_COOKIE==='1' ? '; Secure' : '';
+      res.setHeader('Set-Cookie',guestCookie+'; Path=/api/w/'+id+'/; HttpOnly; SameSite=Strict; Max-Age='+sessionAge+secure);
+    }
+    return json(res,200,{workspace:id});
   }
   if (path === '/api/session' && req.method === 'POST') {
     const data = await body(req);
@@ -128,21 +165,65 @@ async function handle(req, res) {
   const id = scoped?.[1] || 'legacy';
   if (scoped) path = '/api' + scoped[2];
   const membership = await accountStore.role(account?.id,id);
-  const deviceRole = roleFor(req,id);
-  const guestRole = deviceRole === 'owner' && (await accountStore.owned(id)) ? null : deviceRole;
+  const guest = guestGrant(req,id);
+  let guestRole = null;
+  if (guest && scoped) {
+    let record=await storage.get('SELECT role,revoked FROM guest_members WHERE workspace=? AND credential=?',id,guest.credential);
+    if (!record && !(guest.role==='owner' && await accountStore.owned(id))) {
+      await storage.run('INSERT INTO guest_members(workspace,credential,role,label,revoked) VALUES(?,?,?,?,0) ON CONFLICT(workspace,credential) DO NOTHING',id,guest.credential,guest.role,'Guest');
+      record=await storage.get('SELECT role,revoked FROM guest_members WHERE workspace=? AND credential=?',id,guest.credential);
+    }
+    if (record && !record.revoked && !(record.role==='owner' && await accountStore.owned(id))) guestRole=record.role;
+  } else if (guest && !scoped) guestRole=guest.role;
   if (scoped && path === '/api/save' && req.method === 'POST') {
     if (!account || !(await body(req))) return json(res,401,{message:'Sign in to save this workspace.'});
     if (!membership && !guestRole) return json(res,403,{message:'Open this workspace with a valid invite first.'});
-    await accountStore.add(account.id,id,guestRole || membership);
+    await storage.transaction(async db=>{
+      await db.run(`INSERT INTO members VALUES(?,?,?) ON CONFLICT("user",workspace) DO UPDATE SET role=CASE WHEN excluded.role='owner' THEN 'owner' ELSE members.role END`,account.id,id,guestRole || membership);
+      if (guest) await db.run('UPDATE guest_members SET revoked=1 WHERE workspace=? AND credential=?',id,guest.credential);
+    },id);
     res.setHeader('Set-Cookie','ss_access=; Path=/api/w/'+id+'/; HttpOnly; SameSite=Strict; Max-Age=0');
     return json(res,200,{ok:true});
   }
-  if (!['/api/checkpoint', '/api/history', '/api/history/restore', '/api/activity', '/api/invite', '/api/presence'].includes(path)) {
+  if (!['/api/checkpoint', '/api/history', '/api/history/restore', '/api/activity', '/api/invite', '/api/presence', '/api/access'].includes(path)) {
     return json(res, 404, { message: 'Page not found.' });
   }
   const role = membership || guestRole;
   if (!role) return json(res, 401, { message: 'Open this workspace using a new invite.' });
   res.setHeader('X-StateSync-Role', role);
+  if (path === '/api/access') {
+    if (!scoped || role!=='owner') return json(res,403,{message:'Only the workspace owner can manage access.'});
+    if (req.method==='GET') {
+      const summary=await accessSummary(storage,id);
+      return json(res,200,{...summary,accounts:summary.accounts.map(member=>({...member,label:member.display_name || member.email.split('@')[0]}))});
+    }
+    if (req.method!=='POST') return json(res,405,{message:'Method not allowed.'});
+    const data=await body(req);
+    if (data?.action==='limit') {
+      if (data.max!==null && (!Number.isInteger(data.max) || data.max<1 || data.max>100)) return json(res,400,{message:'Choose a limit from 1 to 100, or no limit.'});
+      const ok=await storage.transaction(async db=>{
+        const summary=await accessSummary(db,id);
+        if (data.max!==null && data.max<summary.count) return false;
+        await db.run('INSERT INTO workspace_access_settings VALUES(?,?) ON CONFLICT(workspace) DO UPDATE SET max_users=excluded.max_users',id,data.max);
+        return true;
+      },id);
+      return ok ? json(res,200,{ok:true}) : json(res,409,{message:'The limit cannot be below the current participant count.'});
+    }
+    if (data?.action==='remove' && ['account','guest'].includes(data.type) && typeof data.id==='string') {
+      const removed=await storage.transaction(async db=>{
+        const result=data.type==='account'
+          ? await db.run('DELETE FROM members WHERE workspace=? AND "user"=? AND role<>?',id,data.id,'owner')
+          : await db.run('UPDATE guest_members SET revoked=1 WHERE workspace=? AND credential=? AND role<>?',id,data.id,'owner');
+        if (result.changes) {
+          await db.run('DELETE FROM workspace_presence WHERE workspace=? AND session_id IN (SELECT session_id FROM presence_owners WHERE workspace=? AND kind=? AND principal=?)',id,id,data.type,data.id);
+          await db.run('DELETE FROM presence_owners WHERE workspace=? AND kind=? AND principal=?',id,data.type,data.id);
+        }
+        return result.changes;
+      },id);
+      return removed ? json(res,200,{ok:true}) : json(res,404,{message:'Participant not found.'});
+    }
+    return json(res,400,{message:'Invalid access request.'});
+  }
   if (path === '/api/presence') {
     if (!scoped || req.method !== 'POST') return json(res,405,{message:'Method not allowed.'});
     const data = await body(req);
@@ -152,10 +233,12 @@ async function handle(req, res) {
     const displayName = account ? (account.display_name || account.email.split('@')[0]).slice(0,80) : 'Guest';
     const guestCredential = (req.headers.cookie || '').split(/;\s*/).find(value => value.startsWith('ss_access='+id+'.')) || '';
     const presenceId = sign(['presence',id,data.session,account?.id || guestCredential].join(':'));
+    await storage.run('DELETE FROM presence_owners WHERE NOT EXISTS (SELECT 1 FROM workspace_presence WHERE workspace_presence.workspace=presence_owners.workspace AND workspace_presence.session_id=presence_owners.session_id AND workspace_presence.last_seen>=?)',now-120000);
     await storage.run('DELETE FROM workspace_presence WHERE last_seen<?',now-120000);
     await storage.run(`INSERT INTO workspace_presence(workspace,session_id,display_name,picture,device,last_seen) VALUES(?,?,?,?,?,?)
       ON CONFLICT(workspace,session_id) DO UPDATE SET display_name=excluded.display_name,picture=excluded.picture,device=excluded.device,last_seen=excluded.last_seen`,
       id,presenceId,displayName,account?.picture || null,data.device.trim() || 'Device',now);
+    await storage.run('INSERT INTO presence_owners VALUES(?,?,?,?) ON CONFLICT(workspace,session_id) DO UPDATE SET kind=excluded.kind,principal=excluded.principal',id,presenceId,membership?'account':'guest',membership?account.id:guest.credential);
     const participants = await storage.all('SELECT session_id,display_name,picture,device,last_seen FROM workspace_presence WHERE workspace=? AND last_seen>=? ORDER BY last_seen DESC LIMIT 50',id,now-120000);
     return json(res,200,{participants:participants.map(({session_id,...person}) => ({...person,current:session_id === presenceId})),serverTime:now});
   }
