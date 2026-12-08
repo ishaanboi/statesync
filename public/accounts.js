@@ -78,7 +78,7 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     $('account-methods').hidden=Boolean(current);
     $('account-form').hidden=true;
     $('account-guest').hidden=Boolean(workspace && !hasState());
-    $('account-heading').textContent=current?'Your account':'Continue to StateSync';
+    $('account-heading').textContent=current?'Your account':'Sign in';
     $('account-library').hidden=!current;
     $('entry-account').textContent=current?'My workspaces':'Sign in or create account';
     $('editor-account').setAttribute('aria-label',current?'My workspaces':'Save to account');
@@ -110,15 +110,15 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     }
     status.textContent='';
     refresh().then(()=>{
-      if (dialog.classList.contains('account-inline') && !current) {
+      if (!current) {
         $('account-form').before($('google-login'));
         emailForm('login');
       }
     }).catch(fail);
   }
   dialog.addEventListener('close',()=>{
+    if ($('google-login').parentElement !== $('account-methods')) $('account-methods').append($('google-login'));
     if (dialog.classList.contains('account-inline')) {
-      $('account-methods').append($('google-login'));
       $('entry-options').hidden=false;
       dialog.classList.remove('account-inline');
       originalDialogParent.append(dialog);
@@ -172,6 +172,11 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     $('mail-code').disabled=!mailEnabled;
     $('mail-code').textContent=mailEnabled?'Email me a code':'Email verification unavailable';
     $('email-demo-note').hidden=!mailDemo || mode.value==='login';
+    $('account-heading').textContent=verify?'Create account':reset?'Reset password':'Sign in';
+    $('account-info').textContent=verify?'Create your StateSync account to save and resume your work.':reset?'Use your recovery code or request an email code.':'Use your StateSync account to continue your work.';
+    $('account-switch').textContent=mode.value==='login'?'Create account':'Back to sign in';
+    $('account-forgot').hidden=mode.value!=='login';
+    $('google-login').hidden=mode.value!=='login';
   };
   function emailForm(mode) {
     $('account-methods').hidden=true;
@@ -182,14 +187,11 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
   }
   $('email-login').onclick=()=>emailForm('login');
   $('email-register').onclick=()=>emailForm('register');
+  $('account-switch').onclick=()=>{status.textContent=''; emailForm($('account-mode').value==='login'?'register':'login');};
+  $('account-forgot').onclick=()=>{status.textContent=''; emailForm('reset');};
   $('other-methods').onclick=()=>{
-    $('account-form').reset();
-    if (dialog.classList.contains('account-inline')) {
-      $('account-methods').prepend($('google-login'));
-      $('account-form').hidden=true;
-      $('account-methods').hidden=false;
-    } else open();
-    $('email-login').focus();
+    dialog.close();
+    if (!workspace) $('try-demo').click();
   };
   $('account-guest').onclick=()=>{
     dialog.close();
@@ -251,7 +253,7 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
       await api('/api/account/logout',{});
       storeUser(null);
       location.replace('/?workspaces');
-    } catch(error){ if (!dialog.open) dialog.showModal(); fail(error); }
+    } catch(error){ if (!dialog.open) { originalDialogParent.append(dialog); dialog.classList.remove('account-inline'); dialog.showModal(); } $('account-library').hidden=false; fail(error); }
   };
   $('account-export').onclick=()=>{
     $('download-backup').click();

@@ -158,7 +158,7 @@ try {
   await waitForSync(accountPage);
   const claimedURL = accountPage.url();
   await accountPage.locator('#editor-account').click();
-  await accountPage.getByRole('button',{name:'Create an account',exact:true}).click();
+  await accountPage.locator('#account-switch').click();
   await accountPage.locator('#account-username').fill('judge');
   await accountPage.locator('#account-email').fill('judge@example.test');
   await accountPage.locator('#account-password').fill('example passphrase for test');

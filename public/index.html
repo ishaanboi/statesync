@@ -299,7 +299,8 @@
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-heading">
     <form method="dialog" class="account-close"><button aria-label="Close account window">← Back</button></form>
-    <h2 id="account-heading">Your account</h2>
+    <div class="account-brand" aria-hidden="true"><span>⟳</span> StateSync</div>
+    <h2 id="account-heading">Sign in</h2>
     <p id="account-info"></p>
     <div id="account-methods">
       <button type="button" id="email-login" class="primary">Sign in with username or email</button>
@@ -308,16 +309,16 @@
       <button type="button" id="account-guest" class="quiet">Continue as guest</button>
     </div>
     <form id="account-form" hidden>
-      <label for="account-mode">Account action</label>
-      <select id="account-mode"><option value="login">Sign in</option><option value="register">Create account</option><option value="reset">Reset password</option></select>
+      <select id="account-mode" aria-label="Account action" hidden><option value="login">Sign in</option><option value="register">Create account</option><option value="reset">Reset password</option></select>
       <label id="username-label" for="account-username" hidden>Username</label><input id="account-username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" hidden>
       <label id="account-email-label" for="account-email">Username or email</label><input id="account-email" type="text" autocomplete="username" required>
       <label for="account-password" id="password-label">Password</label><input id="account-password" type="password" minlength="10" maxlength="256" autocomplete="current-password" required>
       <p id="email-demo-note" class="muted" hidden>For this demo, email codes can only be sent to the Resend account owner. Other users can use Google or continue as a guest.</p>
       <button type="button" id="mail-code" hidden>Email me a code</button>
       <label id="recovery-label" hidden><span id="code-title">Recovery code</span><input id="recovery-input" autocomplete="one-time-code"></label>
-      <button class="primary" id="account-submit">Sign in</button>
-      <button type="button" id="other-methods" class="quiet">Other sign-in options</button>
+      <button type="button" id="account-forgot" class="account-text-action">Forgot password?</button>
+      <div class="account-actions"><button type="button" id="account-switch" class="account-text-action">Create account</button><button class="primary" id="account-submit">Sign in</button></div>
+      <button type="button" id="other-methods" class="account-text-action">Continue as guest</button>
     </form>
     <section id="account-library" hidden><a href="/?library" class="account-library-link">My workspaces →</a>
       <button id="account-save" class="quiet" hidden>Save this workspace</button>

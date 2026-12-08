@@ -436,6 +436,22 @@ main:has(#product-home:not([hidden])) { width: 100%; padding: 0; }
 .account-inline #account-status { color:#ffd4ae; }
 .account-inline > #google-login { width:100%; min-height:48px; margin-bottom:1.25rem; }
 
+/* A quieter, focused account journey across the entry page and editor. */
+#account-dialog .account-brand { color:#eaf5ff; font:500 1rem Outfit,Inter,sans-serif; letter-spacing:.02em; margin:0 0 1.7rem; }
+#account-dialog .account-brand span { color:#9be5f1; font-size:1.4rem; vertical-align:middle; margin-right:.35rem; }
+#account-dialog #account-heading { font:300 clamp(2rem,3vw,2.7rem)/1.15 Outfit,Inter,sans-serif; letter-spacing:-.035em; margin:0; }
+#account-dialog #account-info { color:#aebbd0; line-height:1.55; margin:.65rem 0 1.6rem; }
+#account-dialog > #google-login { width:100%; min-height:48px; margin-bottom:1.5rem; border-radius:12px; }
+#account-dialog #account-form { gap:.7rem; }
+#account-dialog #account-form label { color:#c9d5e6; font-size:.84rem; font-weight:500; margin-top:.25rem; }
+#account-dialog #account-form input { min-height:48px; border-radius:10px; }
+#account-dialog .account-actions { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-top:1.3rem; }
+#account-dialog .account-actions #account-submit { width:auto; min-width:125px; min-height:46px; border-radius:999px; }
+#account-dialog .account-text-action { width:auto; min-height:40px; padding:.4rem 0; border:0; background:transparent; box-shadow:none; color:#9bdce9; text-align:left; font-size:.9rem; }
+#account-dialog .account-text-action:hover { color:#e5fbff; text-decoration:underline; }
+#account-dialog #other-methods { margin-top:.1rem; color:#aab9cd; }
+#account-dialog #account-status:empty { display:none; }
+
 /* Dashboard editor */
 #editor { max-width:1500px; margin:0 auto; }
 #editor .heading { margin:1.8rem 0 2rem; }
