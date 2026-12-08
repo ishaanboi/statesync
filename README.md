@@ -1,77 +1,118 @@
-# StateSync Web
+<div align="center">
 
-StateSync is a dashboard editor for the SNH-WD-01 hackathon challenge. It resumes the editor from a checkpoint that includes widget order, selection, workflow step, a temporary revenue adjustment, and unfinished widget names. See the [project plan](STATESYNC_PLAN.md) for requirements and scope.
+<img src="docs/images/statesync-hero.svg" alt="StateSync — switch devices, keep your place" width="100%">
 
-## Run locally
+# Your work has a place to come back to.
 
-1. Start the server with `node server.js` from this directory. Use Node.js 22.13 or newer. Run `npm ci` once before starting the server.
-2. Open [localhost:3000](http://localhost:3000/) and choose **Try StateSync**. Each run creates a private dashboard with an unfinished Orders draft, a reporting period and a temporary revenue adjustment. The StateSync wordmark opens the recent-workspace list on this browser.
-3. Choose **Open on another device → Create one-use invite**. Open the link in a second browser profile or private window and choose **Join this workspace**. The invite lasts five minutes and grants editor access. Only the device that created the demo can invite another device.
-4. Run `node --test` to check workspace isolation, pairing, persistence, checkpoint encoding and conflict handling.
+A cross-device dashboard editor that remembers **where you were**, not just what you saved.
 
-For a physical phone, open the same reachable HTTPS address on the laptop before creating the invite. The phone can then scan the QR with its camera. HTTPS enables offline page caching outside localhost. Set `STATESYNC_DEMO_KEY` to a private value and `STATESYNC_SECURE_COOKIE=1` behind an HTTPS reverse proxy. For the original shared dashboard, choose **Open a workspace with a key**. Its local development key defaults to `resume-demo`.
+[**Try the live demo**](https://statesync-dp47.onrender.com) · [See the walkthrough](#-try-the-cross-device-demo) · [Run locally](#-run-locally) · [Full guide](docs/guide.md)
 
-Use one Node server process and persist the directory selected by `STATESYNC_DATA_DIR` (default `.statesync`). It holds the original checkpoint, private workspace files and the cookie-signing secret. Device access lasts seven days. Pairing invites expire after five minutes and are consumed once.
+![Node.js](https://img.shields.io/badge/Node.js-22.13%2B-8de0ed?style=flat-square&logo=nodedotjs&logoColor=white&labelColor=111b2d)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES%20modules-8de0ed?style=flat-square&logo=javascript&logoColor=white&labelColor=111b2d)
+![Storage](https://img.shields.io/badge/Storage-SQLite%20%7C%20PostgreSQL-8de0ed?style=flat-square&labelColor=111b2d)
+![Challenge](https://img.shields.io/badge/SNH-Web%20Development-8de0ed?style=flat-square&labelColor=111b2d)
 
-## Repeat the browser checks
+</div>
 
-With Playwright and its Chromium browser installed in your test environment, run `node scripts/check-demo.mjs`. To use an existing Chrome installation, set `STATESYNC_CHROME_PATH` to its executable. The check starts a temporary server, creates separate desktop and phone browser sessions, disconnects both, transfers an offline checkpoint and resolves competing edits. It also reloads two offline tabs independently. Test data is stored in a temporary directory.
+## The idea
 
-## Demo walkthrough
+Closing a tab, switching devices or losing connectivity shouldn't mean reconstructing your train of thought. StateSync captures the working context around a dashboard: the workflow step, selected widget, open settings, unfinished edits and more. Return on the same device or hand the workspace to another one and continue from a checkpoint.
 
-1. Change the dashboard title and widget order on Device A. Select a widget and change its display name and reporting period without applying them. Wait for **Available on other devices**.
-2. Highlight part of the unfinished name, then wait for **Available on other devices**. Pair Device B using the invite. Its resume card shows the source device, draft text and period. Select **Resume editing** to recover the workflow, open settings and highlighted characters. The **Data** step also lets you leave a temporary revenue adjustment.
-3. On Device A, open **Demo tools → Simulate offline**, change the dashboard title, and look for the pending field count. This control pauses API sync. For offline reload, first open the editor online so the browser can cache its files, then disable the device's connection.
-4. On Device B, select **Sync now** to see the last server checkpoint. Change the title there and wait for **Available on other devices**. On Device A select **Demo tools → Go back online** to compare the two competing titles. Pick one and save. Device B can pick it up on its next sync.
-5. Open **Activity** to show the handoff, offline save, and conflict resolution.
+The dashboard is a **sample application** built to demonstrate state recovery. Its charts use sample data; it is not a live sales analytics integration.
 
-Shared edits merge across devices. Each active editor keeps its own step, selection, settings panel and position. Desktop restores its scroll offset. Phones center the selected widget and reopen settings as a bottom sheet. Use **Resume from** to adopt another device’s last synced view. Concurrent changes to the same title, draft, widget order or calculation require a choice. Tabs in the same browser retain their separate drafts across reloads.
+<img src="docs/images/how-it-works.svg" alt="Capture work, sync state, resolve conflicts, and resume on another device" width="100%">
 
-## Demonstrate a handoff while both devices are offline
+## ✦ What you can do
 
-1. Pair the devices and open the editor on each while online so the service worker can cache the app. Disconnect both devices, edit the Orders draft on the laptop and wait for **Saved on this device**.
-2. On the laptop choose **Open on another device → Create offline checkpoint link**. Scan that QR on the paired phone using the browser profile that opened the workspace. The link carries the current dashboard and drafts, so share it only with the intended recipient.
-3. Review the differences on the phone and choose **Open in editor**. The phone can now continue the draft. Reconnect to sync. For a checkpoint too large for a readable QR, choose **Download offline edits** and import the file through **Checkpoints**.
+| | Capability | What it demonstrates |
+|---|---|---|
+| ◌ | **Capture the working state** | Restore the workflow stage, selected widget, settings, drafts, temporary calculation, widget order and view context. |
+| ↗ | **Continue on another device** | Use an account or a one-use invite and QR code to open the same workspace elsewhere. |
+| ◇ | **Keep working offline** | Edits stay on the current device and wait to sync when connectivity returns. |
+| ⇄ | **Resolve competing changes** | Compare conflicting edits and choose what to keep when devices reconnect. |
+| ◷ | **Go back in time** | Preview and restore checkpoints, recover local copies, or export a backup. |
+| ◉ | **Work together** | See connected participants; workspace hosts can set participant limits and remove users. |
+| ◎ | **Choose how to enter** | Continue as a guest, sign in with Google, or use an email-verified password account when configured. |
 
-## Recover an earlier version
+## ↗ Try the cross-device demo
 
-1. In the editor, open **Checkpoints** and choose **Save checkpoint** for work you want to find again. Shared history also captures widget settings, offline reconnects, conflict resolutions, restores, and grouped autosaves.
-2. Choose **Preview** to see the dashboard title, widget order, workflow, selected widget, and unfinished drafts. Choose **Restore checkpoint** to save the preview as a new shared revision. If someone saved a newer version while you were reviewing, StateSync asks you to review the updated history before trying again.
-3. If you had unsynced edits, find them under **Recovery copies on this device**. StateSync retains the latest five distinct recovery copies. Shared history retains the latest 24 entries.
-4. Choose **Download backup** to export your current editor state into a JSON file. Use **Open backup file** on either device to preview it and decide whether to load it. Share the file with people you want to give access to the dashboard and drafts.
+1. Open the [live app](https://statesync-dp47.onrender.com) on a laptop and enter a workspace. Select a widget and start changing its name **without applying the edit**.
+2. Wait for the app to indicate the change is available on other devices. Choose **Open on another device**, create an invite, and scan its QR code on your phone.
+3. Join on the phone and resume the workspace. Look for the same selected widget, workflow context and unfinished draft.
+4. To explore offline recovery, use **Demo tools → Simulate offline**, make an edit, then reconnect. For a conflict, edit the same field on both devices before syncing and review the choices.
 
-StateSync generates QR codes locally using the bundled MIT-licensed qrcode-generator 1.4.4. The ordinary workspace URL reopens a previously paired browser. Pairing tokens and portable checkpoint contents travel in the URL fragment, which the browser removes from the address bar after opening. A checkpoint link contains a readable snapshot and can be reused. The single-use limit applies to pairing invites.
+> **First visit?** The free Render instance may take a little time to wake up. A guest session on a different device does not automatically join your workspace: use the invite or sign into the account that owns it.
 
+## ◇ What gets restored?
 
-## Accounts and saved workspaces
+<table>
+<tr><td><strong>Workspace</strong><br>Dashboard title, widget order and applied settings</td><td><strong>In-progress work</strong><br>Unfinished widget settings and temporary calculations</td></tr>
+<tr><td><strong>Where you were</strong><br>Workflow stage, selected widget, settings panel and position</td><td><strong>Recovery context</strong><br>Checkpoints, pending changes and conflict choices</td></tr>
+</table>
 
-From **Workspace**, choose **Continue as guest** or **Sign in or create account**. In a guest dashboard, **Save to account** attaches the existing workspace and its checkpoint history to the account. An invited editor retains editor permissions. On another device, sign in and select the dashboard under **My workspaces**. Signing out removes this browser's account session. Pending edits remain in the account's local cache. The editor offers a backup if the current checkpoint cannot sync.
+Each editor keeps its own view. Use **Resume from** to adopt another device's last synced view. Offline reload requires the app to have been opened and cached online first. The [full guide](docs/guide.md) covers offline QR handoff, backups and recovery in detail.
 
-New password accounts require a unique username, a valid email address and the six-digit email verification code. Keep the recovery code shown at registration. Existing email/password accounts can continue signing in with their email. **Reset password** consumes that code, signs out existing sessions and issues a replacement. Persist the whole data directory, including the SQLite account database, when moving the server.
+## ⚙ How it works
 
-### Optional deployment settings
+```text
+  Laptop / browser A                             Phone / browser B
+  ┌──────────────────┐                          ┌──────────────────┐
+  │ Editor + drafts  │                          │ Resume + editor  │
+  │ Local checkpoint │                          │ Local checkpoint │
+  └────────┬─────────┘                          └────────┬─────────┘
+           │        sync, reconnect, resolve              │
+           └───────────────┬─────────────────────────────┘
+                           ▼
+                ┌──────────────────────┐
+                │ Node.js application  │
+                │ Accounts + workspace │
+                │ SQLite / PostgreSQL  │
+                └──────────────────────┘
+```
 
-| Environment variable | Purpose |
-| --- | --- |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth credentials for a Google Web application |
-| `STATESYNC_PUBLIC_ORIGIN` | Stable public HTTPS origin, or a localhost origin for development |
-| `RESEND_API_KEY`, `STATESYNC_MAIL_FROM` | Enable verification at email signup and emailed password reset codes with a verified sender |
-| `STATESYNC_DEMO_OTP_EMAIL` | Restrict OTP emails to the Resend account owner when using its test sender |
+The browser captures editor state locally and synchronizes changes with the server when available. The server stores workspaces and account data; SQLite supports local use and PostgreSQL supports deployment. A service worker caches the application for offline use after its first online visit. When concurrent changes overlap, the user is asked to resolve them.
 
-Register the exact callback `<STATESYNC_PUBLIC_ORIGIN>/auth/google/callback` in Google Cloud. Restart StateSync after setting environment variables. Google accounts use the provider's stable subject identifier. Email/password and Google identities have separate workspace libraries even when their email addresses match. Without a configured mail sender, new password registrations are unavailable. Existing password accounts can still sign in and reset using the private recovery code. Google and guest access remain available.
+## ◇ Run locally
 
-## Test Google sign-in locally before deploying
+**Requirements:** Node.js 22.13 or newer, below 25, and npm.
 
-1. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), select a project and configure Branding and Audience. For an external app in Testing, add the Google account you will use under Test users.
-2. Under Clients, create a **Web application**. Add `http://localhost:3010/auth/google/callback` under **Authorized redirect URIs**. StateSync uses the server-side authorization code flow and requests only OpenID and email. [Google web server OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server)
-3. From the project folder, copy `.env.example` to `.env.local` if needed. Enter the client ID and secret in that local file. Keep the origin and port consistent. Run `node --env-file=.env.local server.js`.
-4. Open [the local sign-in page](http://localhost:3010/?workspaces&account) in the same browser. Choose **Continue with Google**, then **New workspace**. Sign out and sign in again with the same Google account to verify that the workspace appears under **My workspaces**.
+```bash
+git clone https://github.com/ishaanboi/statesync.git
+cd statesync
+npm ci
+npm start
+```
 
-## Deploy to Render when ready
+Open [http://localhost:3000](http://localhost:3000) and continue as a guest. To run the automated tests:
 
-The Blueprint uses a free Node web service and a free managed PostgreSQL database in Singapore. Render's free database expires after 30 days. Export needed data or upgrade before expiration. [Render free tier](https://render.com/docs/free)
+```bash
+npm test
+```
 
-1. Connect Render to this private repository and choose **New → Blueprint**.
-2. Review both resources and apply. The server uses the private database connection for accounts, sessions, Google sign-in requests, pairing invites and workspace checkpoints. It checks database connectivity at `/healthz`. Existing local data stays on your machine. An editor backup can transfer an individual dashboard into a new workspace. [Render Blueprint reference](https://render.com/docs/blueprint-spec)
-3. Copy the service's assigned HTTPS URL. Add that URL followed by `/auth/google/callback` to the Google client's **Authorized redirect URIs**. In Render's Environment settings, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then deploy the changes. StateSync uses Render's assigned URL automatically. For a custom domain, set `STATESYNC_PUBLIC_ORIGIN` to that HTTPS origin and register its matching callback. Start sign-in on the same hostname. [Render environment variables](https://render.com/docs/environment-variables)
-4. Open the assigned URL on a laptop, sign in with Google, create a workspace and wait for **Available on other devices**. Sign in on a phone and resume the same workspace. After a restart, verify the account and workspace are still available.
+For a phone demo, open the app through the same reachable HTTPS address on both devices. Google sign-in and verified email registration require additional configuration; guest mode works without those services. See the [setup and deployment guide](docs/guide.md).
+
+## ◈ Accounts & configuration
+
+| Setting | Purpose |
+|---|---|
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Enable Google sign-in. |
+| `STATESYNC_PUBLIC_ORIGIN` | Set the public origin used for OAuth redirects. |
+| `RESEND_API_KEY`, `STATESYNC_MAIL_FROM` | Enable verification emails with Resend and a verified sender. |
+| `STATESYNC_DEMO_OTP_EMAIL` | Restrict verification to the Resend account owner when using the test sender. |
+| `DATABASE_URL` | Use PostgreSQL instead of local storage. |
+| `STATESYNC_SESSION_SECRET`, `STATESYNC_SECURE_COOKIE` | Configure session signing and secure cookies for deployment. |
+
+Never commit real credentials. The Resend test sender is limited to its account owner's email; use a verified sending domain for general registration. Google and password identities currently have separate workspace libraries, even if their email addresses match.
+
+## Explore further
+
+- [Full setup, recovery and deployment guide](docs/guide.md)
+- [Original plan and requirements](STATESYNC_PLAN.md)
+- [Live StateSync demo](https://statesync-dp47.onrender.com)
+
+<div align="center">
+<br>
+<strong>StateSync</strong><br>
+<sub>Pick up right where you left off.</sub>
+</div>
