@@ -6,7 +6,23 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { clientAddress } from '../http.js';
+import { openStorage, allowRequest } from '../storage.js';
 import { encodeCarry, decodeCarry, demoSeed, seed, validState, merge } from '../public/model.js';
+
+test('rate limits isolate clients and ignore untrusted forwarded headers', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'statesync-rate-'));
+  const store = await openStorage(directory);
+  t.after(async () => { await store.close(); await rm(directory, {recursive:true,force:true}); });
+  const request={socket:{remoteAddress:'192.0.2.1'},headers:{'cf-connecting-ip':'198.51.100.4'}};
+  assert.equal(clientAddress(request,{}),'192.0.2.1');
+  assert.equal(clientAddress(request,{RENDER:'true'}),'198.51.100.4');
+  request.headers['cf-connecting-ip']='invalid,198.51.100.4';
+  assert.equal(clientAddress(request,{RENDER:'true'}),'192.0.2.1');
+  for (let i=0;i<240;i++) assert.equal(await allowRequest(store,'create:client-a',240,3600000),true);
+  assert.equal(await allowRequest(store,'create:client-a',240,3600000),false);
+  assert.equal(await allowRequest(store,'create:client-b',240,3600000),true);
+});
 
 test('portable checkpoint preserves Unicode drafts and text selections', () => {
   const state = { ...demoSeed, title: 'Q4 · भारत', draftOrders: '', draftConversion: '📊' };
@@ -82,7 +98,7 @@ test('workspace isolation, owner permissions, one-use pairing and durable resume
   assert.equal(people.filter(person => person.current).length, 1);
   assert.ok(people.every(person => !('session_id' in person)));
   assert.deepEqual(people.map(person => person.device).sort(), ['Editor','Owner']);
-  for (let i = 0; i < 95; i++) await call('/api/account/login','POST',{email:'blocked@example.test',password:'x'});
+  for (let i = 0; i < 21; i++) await call('/api/account/login','POST',{email:'blocked@example.test',password:'x'});
   const other = await call('/api/account/register','POST',{email:'unblocked@example.test',password:'long enough password'});
   assert.equal(other.status, 200);
   let access = await (await call(a.path + '/access','GET',undefined,a.owner)).json();
@@ -101,6 +117,16 @@ test('workspace isolation, owner permissions, one-use pairing and durable resume
   assert.equal((await call(a.path + '/checkpoint','GET',undefined,rejoined)).status,200);
   assert.equal((await call(a.path + '/checkpoint','GET',undefined,editor)).status,401);
   editor = rejoined;
+  assert.equal((await call(a.path + '/access','POST',{action:'limit',max:3},a.owner)).status,200);
+  const accountCookie=cookie(other);
+  const accountInvite=await invite();
+  assert.equal((await call(a.path + '/join','POST',{token:accountInvite},accountCookie)).status,200);
+  access=await (await call(a.path + '/access','GET',undefined,a.owner)).json();
+  const member=access.accounts.find(person=>person.email==='unblocked@example.test');
+  assert.ok(member);
+  assert.equal((await call(a.path + '/access','POST',{action:'remove',type:'account',id:member.id},a.owner)).status,200);
+  assert.equal((await call(a.path + '/save','POST',{},accountCookie)).status,403);
+  assert.equal((await call(a.path + '/checkpoint','GET',undefined,accountCookie)).status,401);
   const write = { base: 0, id: '0123456789abcdef', device: 'Phone', deviceId: 'phone-123456789',
     state: { ...demoSeed, draftOrders: 'By territory' } };
   assert.equal((await call(a.path + '/checkpoint', 'PUT', write, editor)).status, 200);

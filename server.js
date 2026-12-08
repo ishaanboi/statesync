@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { body, json } from './http.js';
+import { body, json, clientAddress } from './http.js';
 import { ConcurrentWorkspaceWrite, loadWorkspace } from './workspace-store.js';
 import { seed, demoSeed } from './public/model.js';
 
@@ -112,7 +112,7 @@ async function handle(req, res) {
   }
   if (path === '/api/workspaces' && req.method === 'POST') {
     if (!(await body(req))) return json(res, 400, { message: 'Expected a workspace request.' });
-    if (!await allowRequest(storage,'create',240,hour)) return json(res, 429, { message: 'Demo creation is busy. Try again later.' });
+    if (!await allowRequest(storage,'create:'+digest(clientAddress(req)).toString('hex'),240,hour)) return json(res, 429, { message: 'Demo creation is busy. Try again later.' });
     const id = randomBytes(16).toString('hex');
     const workspace = await room(id);
     if (!connectionString) await workspace.initialize();
@@ -154,6 +154,7 @@ async function handle(req, res) {
     return json(res,200,{workspace:id});
   }
   if (path === '/api/session' && req.method === 'POST') {
+    if (!await allowRequest(storage,'legacy:'+digest(clientAddress(req)).toString('hex'),20,60000)) return json(res,429,{message:'Too many attempts. Try again later.'});
     const data = await body(req);
     if (typeof data?.key !== 'string' || !timingSafeEqual(digest(data.key), digest(passphrase))) {
       return json(res, 401, { message: 'That workspace key did not match.' });
@@ -177,11 +178,18 @@ async function handle(req, res) {
   } else if (guest && !scoped) guestRole=guest.role;
   if (scoped && path === '/api/save' && req.method === 'POST') {
     if (!account || !(await body(req))) return json(res,401,{message:'Sign in to save this workspace.'});
-    if (!membership && !guestRole) return json(res,403,{message:'Open this workspace with a valid invite first.'});
-    await storage.transaction(async db=>{
-      await db.run(`INSERT INTO members VALUES(?,?,?) ON CONFLICT("user",workspace) DO UPDATE SET role=CASE WHEN excluded.role='owner' THEN 'owner' ELSE members.role END`,account.id,id,guestRole || membership);
+    const saved = await storage.transaction(async db=>{
+      const currentMember=await db.get('SELECT role FROM members WHERE "user"=? AND workspace=?',account.id,id);
+      const currentGuest=guest && await db.get('SELECT role,revoked FROM guest_members WHERE workspace=? AND credential=?',id,guest.credential);
+      const currentOwner=await db.get('SELECT 1 AS found FROM members WHERE workspace=? AND role=?',id,'owner');
+      const validGuest=currentGuest && !currentGuest.revoked && !(currentGuest.role==='owner' && currentOwner);
+      if (!currentMember && !validGuest) return false;
+      const nextRole=validGuest ? currentGuest.role : currentMember.role;
+      await db.run(`INSERT INTO members VALUES(?,?,?) ON CONFLICT("user",workspace) DO UPDATE SET role=CASE WHEN excluded.role='owner' THEN 'owner' ELSE members.role END`,account.id,id,nextRole);
       if (guest) await db.run('UPDATE guest_members SET revoked=1 WHERE workspace=? AND credential=?',id,guest.credential);
+      return true;
     },id);
+    if (!saved) return json(res,403,{message:'Open this workspace with a valid invite first.'});
     res.setHeader('Set-Cookie','ss_access=; Path=/api/w/'+id+'/; HttpOnly; SameSite=Strict; Max-Age=0');
     return json(res,200,{ok:true});
   }

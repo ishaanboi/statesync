@@ -15,6 +15,7 @@ const schema = `
     CREATE TABLE IF NOT EXISTS members("user" TEXT, workspace TEXT, role TEXT, PRIMARY KEY("user",workspace));
     CREATE UNIQUE INDEX IF NOT EXISTS workspace_owner ON members(workspace) WHERE role='owner';
     CREATE TABLE IF NOT EXISTS rate_windows(name TEXT PRIMARY KEY, until_ms BIGINT, hits INTEGER);
+    CREATE INDEX IF NOT EXISTS rate_windows_expiry ON rate_windows(until_ms);
     CREATE TABLE IF NOT EXISTS oauth_flows(state TEXT PRIMARY KEY, verifier TEXT, expires BIGINT, next TEXT);
     CREATE TABLE IF NOT EXISTS pairing(workspace TEXT PRIMARY KEY, digest TEXT UNIQUE, expires BIGINT);
     CREATE TABLE IF NOT EXISTS workspace_data(id TEXT PRIMARY KEY, version BIGINT, document TEXT);
@@ -91,6 +92,7 @@ export async function openStorage(directory, connectionString) {
 
 export async function allowRequest(storage,name,limit,windowMs) {
   const now = Date.now();
+  if (Math.random() < 1 / 128) await storage.run('DELETE FROM rate_windows WHERE until_ms<?',now-86400000);
   const counter = await storage.get(
     `INSERT INTO rate_windows VALUES(?,?,1) ON CONFLICT(name) DO UPDATE SET
       hits=CASE WHEN rate_windows.until_ms<=? THEN 1 ELSE rate_windows.hits+1 END,

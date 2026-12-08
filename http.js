@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 export function json(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
@@ -15,3 +17,11 @@ export async function body(req) {
   try { return JSON.parse(Buffer.concat(chunks)); } catch { return null; }
 }
 
+
+export function clientAddress(req, env = process.env) {
+  if (env.RENDER === 'true') {
+    const forwarded = req.headers['cf-connecting-ip'];
+    if (typeof forwarded === 'string' && isIP(forwarded.trim())) return forwarded.trim();
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
