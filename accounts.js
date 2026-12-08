@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { allowRequest } from './storage.js';
 import { json, body, clientAddress } from './http.js';
@@ -9,9 +9,11 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const cookie = (req, name) => (req.headers.cookie || '').split(/;\s*/).find(part => part.startsWith(name + '='))?.slice(name.length + 1) || '';
 const age = 7 * 86400;
 
-export function accounts(storage, env = process.env) {
+export function accounts(storage, env = process.env, otpSecret = env.STATESYNC_SESSION_SECRET || randomBytes(32)) {
+  const registrationDigest = (email, code) => createHmac('sha256',otpSecret).update('register:'+email+':'+code).digest('hex');
   const {get,run,all} = storage;
   const mail = Boolean(env.RESEND_API_KEY && env.STATESYNC_MAIL_FROM);
+  const demoRecipient = (env.STATESYNC_DEMO_OTP_EMAIL || '').trim().toLowerCase();
   const publicOrigin = env.STATESYNC_PUBLIC_ORIGIN || env.RENDER_EXTERNAL_URL;
   const google = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && publicOrigin);
   const callback = google ? new URL('/auth/google/callback', publicOrigin) : null;
@@ -85,7 +87,7 @@ export function accounts(storage, env = process.env) {
         return redirect(res,flow.next);
       } catch { return redirect(res,flow.next+'&authError=retry'); }
     }
-    if (path==='/api/account' && req.method==='GET') return json(res,200,{user:account || null,google,mail});
+    if (path==='/api/account' && req.method==='GET') return json(res,200,{user:account || null,google,mail,mailDemo:Boolean(demoRecipient)});
     if (path==='/api/account/workspaces' && req.method==='GET') {
       if (!account) return json(res,401,{message:'Sign in to see your workspaces.'});
       const entries=await Promise.all((await all('SELECT workspace,role FROM members WHERE "user"=?',account.id)).map(async item=>{
@@ -108,7 +110,26 @@ export function accounts(storage, env = process.env) {
     const accountLimitKey = 'auth-account:' + clientKey + ':' + hash(email.slice(0,254));
     if (!await allowRequest(storage,'auth-client:'+clientKey,90,60000) || !await allowRequest(storage,accountLimitKey,20,60000)) return json(res,429,{message:'Too many attempts. Try again in a minute.'});
     if (path.endsWith('/code')) {
-      if (!mail || !['register','reset'].includes(data.purpose) || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res,400,{message:'Enter a valid email address.'});
+      if (!mail) return json(res,503,{message:'Email verification is temporarily unavailable. Try Google or continue as a guest.'});
+      if (demoRecipient && email !== demoRecipient) return json(res,403,{message:'Demo email verification is available only for the Resend account owner. Use Google or continue as a guest.'});
+      if (!['register','reset'].includes(data.purpose) || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res,400,{message:'Enter a valid email address.'});
+      if (data.purpose==='register') {
+        const code=String(randomInt(0,1000000)).padStart(6,'0');
+        const codeHash=registrationDigest(email,code);
+        const previous=await get('SELECT expires FROM registration_codes WHERE email=?',email);
+        if (previous && Number(previous.expires)>Date.now()+540000) return json(res,429,{message:'Wait a minute before requesting another code.'});
+        await run('INSERT INTO registration_codes VALUES(?,?,?,0) ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,expires=excluded.expires,attempts=0',email,codeHash,Date.now()+600000);
+        try {
+          const sent=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(8000),
+            headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
+            body:JSON.stringify({from:env.STATESYNC_MAIL_FROM,to:[email],subject:'Your StateSync verification code',text:'Your StateSync verification code is '+code+'. It expires in 10 minutes.'})});
+          if (!sent.ok) throw Error();
+        } catch {
+          await run('DELETE FROM registration_codes WHERE email=? AND digest=?',email,codeHash);
+          return json(res,503,{message:'Email delivery failed. Try again shortly.'});
+        }
+        return json(res,200,{ok:true});
+      }
       const purpose=data.purpose, code=randomBytes(12).toString('hex');
       const previous=await get('SELECT expires FROM challenges WHERE identity=? AND purpose=?',email,purpose);
       if (previous && previous.expires>Date.now()+540000) return json(res,429,{message:'Wait a minute before requesting another code.'});
@@ -124,37 +145,65 @@ export function accounts(storage, env = process.env) {
       }
       return json(res,200,{ok:true});
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254 || typeof password!=='string' || password.length<10 || password.length>256)
-      return json(res,400,{message:'Enter an email address and a password between 10 and 256 characters.'});
-    const identity='email:'+email;
-    const record=await get('SELECT * FROM users WHERE identity=?',identity);
+    const validEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length<=254;
+    if (typeof password!=='string' || password.length<10 || password.length>256)
+      return json(res,400,{message:'Enter a password between 10 and 256 characters.'});
+    const username=typeof data.username==='string' ? data.username.trim().toLowerCase() : '';
+    let record;
+    if (path.endsWith('/login') && !email.includes('@')) {
+      record=await get('SELECT users.* FROM usernames JOIN users ON users.id=usernames.user_id WHERE usernames.username=?',email);
+    } else {
+      if (!validEmail) return json(res,400,{message:'Enter a valid email address.'});
+      record=await get('SELECT * FROM users WHERE identity=?','email:'+email);
+    }
     let id=record?.id, recoveryCode;
     if (path.endsWith('/login')) {
       const candidate=await derive(password,record?.salt || 'statesync-unknown',64);
-      if (!record || !timingSafeEqual(candidate,Buffer.from(record.password,'hex'))) return json(res,401,{message:'Check your email and password.'});
-    } else {
-      const recovering=path.endsWith('/reset');
-      const proof=hash(String(data.recoveryCode || '').trim());
-      const purpose=recovering?'reset':'register';
-      const challenge=await get('SELECT digest FROM challenges WHERE identity=? AND purpose=? AND expires>?',email,purpose,Date.now());
-      const byEmail=Boolean(challenge && challenge.digest===proof);
-      if (!recovering && mail && !byEmail) return json(res,403,{message:'Enter the verification code sent to your email.'});
-      if (recovering && (!record || (!byEmail && record.recovery!==proof))) return json(res,403,{message:'Check your email and recovery code.'});
+      if (!record || !timingSafeEqual(candidate,Buffer.from(record.password,'hex'))) return json(res,401,{message:'Check your username or email and password.'});
+    } else if (path.endsWith('/register')) {
+      if (!mail) return json(res,503,{message:'Email verification is temporarily unavailable. Try Google or continue as a guest.'});
+      if (!/^[a-z0-9_]{3,24}$/.test(username)) return json(res,400,{message:'Username must be 3–24 letters, numbers or underscores.'});
+      const code=String(data.recoveryCode || '').trim();
+      if (!/^\d{6}$/.test(code)) return json(res,400,{message:'Enter the six-digit verification code.'});
+      const attempt=await run('UPDATE registration_codes SET attempts=attempts+1 WHERE email=? AND expires>? AND attempts<5',email,Date.now());
+      if (!attempt.changes) return json(res,403,{message:'Code expired or too many attempts. Request a new code.'});
+      const proof=registrationDigest(email,code);
+      const match=await get('SELECT digest FROM registration_codes WHERE email=? AND digest=? AND expires>?',email,proof,Date.now());
+      if (!match) return json(res,403,{message:'That verification code is incorrect.'});
       const salt=token(), key=(await derive(password,salt,64)).toString('hex');
-      if (byEmail && !(await run('DELETE FROM challenges WHERE identity=? AND purpose=? AND digest=? AND expires>?',email,purpose,proof,Date.now())).changes) return json(res,403,{message:'Request a new email code.'});
-      recoveryCode=token();
-      if (recovering) {
-        if (!(await run('UPDATE users SET password=?,salt=?,recovery=? WHERE id=? AND recovery=?',key,salt,hash(recoveryCode),id,byEmail?record.recovery:proof)).changes)
-          return json(res,409,{message:'This recovery code was already used.'});
-        await run('DELETE FROM sessions WHERE "user"=?',id);
-      } else {
-        id=token();
-        if (!(await run('INSERT INTO users VALUES(?,?,?,?,?,?) ON CONFLICT(identity) DO NOTHING',id,identity,email,salt,key,hash(recoveryCode))).changes)
-          return json(res,409,{message:'That email is registered. Sign in or reset your password.'});
+      id=token(); recoveryCode=token();
+      try {
+        const created=await storage.transaction(async db=>{
+          if (await db.get('SELECT 1 AS found FROM usernames WHERE username=?',username)) return 'username';
+          if (await db.get('SELECT 1 AS found FROM users WHERE identity=?','email:'+email)) return 'email';
+          const used=await db.run('DELETE FROM registration_codes WHERE email=? AND digest=? AND expires>? AND attempts<=5',email,proof,Date.now());
+          if (!used.changes) return 'code';
+          await db.run('INSERT INTO users VALUES(?,?,?,?,?,?)',id,'email:'+email,email,salt,key,hash(recoveryCode));
+          await db.run('INSERT INTO usernames VALUES(?,?)',username,id);
+          await db.run('INSERT INTO user_display_names VALUES(?,?)',id,username);
+          return 'created';
+        },'register:'+username);
+        if (created==='username') return json(res,409,{message:'That username is already taken.'});
+        if (created==='email') return json(res,409,{message:'That email is registered. Sign in or reset your password.'});
+        if (created!=='created') return json(res,403,{message:'Request a new verification code.'});
+      } catch (error) {
+        if (error.code==='23505' || error.code==='SQLITE_CONSTRAINT' || (error.code==='ERR_SQLITE_ERROR' && /UNIQUE constraint failed/.test(error.message))) return json(res,409,{message:'That username or email is already registered.'});
+        throw error;
       }
+    } else {
+      const proof=hash(String(data.recoveryCode || '').trim());
+      const challenge=await get('SELECT digest FROM challenges WHERE identity=? AND purpose=? AND expires>?',email,'reset',Date.now());
+      const byEmail=Boolean(challenge && challenge.digest===proof);
+      if (!record || (!byEmail && record.recovery!==proof)) return json(res,403,{message:'Check your email and recovery code.'});
+      const salt=token(), key=(await derive(password,salt,64)).toString('hex');
+      if (byEmail && !(await run('DELETE FROM challenges WHERE identity=? AND purpose=? AND digest=? AND expires>?',email,'reset',proof,Date.now())).changes) return json(res,403,{message:'Request a new email code.'});
+      recoveryCode=token();
+      if (!(await run('UPDATE users SET password=?,salt=?,recovery=? WHERE id=? AND recovery=?',key,salt,hash(recoveryCode),id,byEmail?record.recovery:proof)).changes)
+        return json(res,409,{message:'This recovery code was already used.'});
+      await run('DELETE FROM sessions WHERE "user"=?',id);
     }
     await login(req,res,id);
-    return json(res,200,{user:{id,email},recoveryCode});
+    return json(res,200,{user:{id,email:record?.email || email,display_name:username || undefined},recoveryCode});
   }
   return {handle,user,role,owned,add};
 }

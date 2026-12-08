@@ -47,7 +47,7 @@ StateSync generates QR codes locally using the bundled MIT-licensed qrcode-gener
 
 From **Workspace**, choose **Continue as guest** or **Sign in or create account**. In a guest dashboard, **Save to account** attaches the existing workspace and its checkpoint history to the account. An invited editor retains editor permissions. On another device, sign in and select the dashboard under **My workspaces**. Signing out removes this browser's account session. Pending edits remain in the account's local cache. The editor offers a backup if the current checkpoint cannot sync.
 
-Email/password registration works directly on the Node server. Keep the recovery code shown at registration. **Reset password** consumes that code, signs out existing sessions and issues a replacement. Persist the whole data directory, including the SQLite account database, when moving the server.
+New password accounts require a unique username, a valid email address and the six-digit email verification code. Keep the recovery code shown at registration. Existing email/password accounts can continue signing in with their email. **Reset password** consumes that code, signs out existing sessions and issues a replacement. Persist the whole data directory, including the SQLite account database, when moving the server.
 
 ### Optional deployment settings
 
@@ -56,8 +56,9 @@ Email/password registration works directly on the Node server. Keep the recovery
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth credentials for a Google Web application |
 | `STATESYNC_PUBLIC_ORIGIN` | Stable public HTTPS origin, or a localhost origin for development |
 | `RESEND_API_KEY`, `STATESYNC_MAIL_FROM` | Enable verification at email signup and emailed password reset codes with a verified sender |
+| `STATESYNC_DEMO_OTP_EMAIL` | Restrict OTP emails to the Resend account owner when using its test sender |
 
-Register the exact callback `<STATESYNC_PUBLIC_ORIGIN>/auth/google/callback` in Google Cloud. Restart StateSync after setting environment variables. Google accounts use the provider's stable subject identifier. Email/password and Google identities have separate workspace libraries even when their email addresses match. Without a mail sender, the email address acts as a login name and password recovery uses the private recovery code.
+Register the exact callback `<STATESYNC_PUBLIC_ORIGIN>/auth/google/callback` in Google Cloud. Restart StateSync after setting environment variables. Google accounts use the provider's stable subject identifier. Email/password and Google identities have separate workspace libraries even when their email addresses match. Without a configured mail sender, new password registrations are unavailable. Existing password accounts can still sign in and reset using the private recovery code. Google and guest access remain available.
 
 ## Test Google sign-in locally before deploying
 

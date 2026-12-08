@@ -2,6 +2,7 @@ const $ = id => document.getElementById(id);
 const identityKey = 'statesync-active-account';
 let current;
 let mailEnabled=false;
+let mailDemo=false;
 export let googleEnabled = false;
 const identity = () => current?.id || 'guest';
 export const identityHeader = () => ({'X-StateSync-Account':identity()});
@@ -27,6 +28,7 @@ export async function identify() {
     storeUser(data.user);
     googleEnabled=data.google;
     mailEnabled=data.mail;
+    mailDemo=data.mailDemo;
   } catch {
     try { current=JSON.parse(localStorage.getItem(identityKey)); } catch { current=null; }
   }
@@ -156,18 +158,27 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     $('account-submit').textContent=mode.selectedOptions[0].textContent;
     $('account-password').autocomplete=mode.value==='login'?'current-password':'new-password';
     $('password-label').textContent=reset?'New password':'Password';
-    const verify=mailEnabled && mode.value==='register';
+    const verify=mode.value==='register';
+    $('account-username').hidden=!verify;
+    $('username-label').hidden=!verify;
+    $('account-username').required=verify;
+    $('account-email-label').textContent=mode.value==='login'?'Username or email':'Email';
+    $('account-email').type=mode.value==='login'?'text':'email';
+    $('account-email').autocomplete=mode.value==='login'?'username':'email';
     $('recovery-label').hidden=!(reset || verify);
     $('recovery-input').required=reset || verify;
     $('code-title').textContent=verify?'Email verification code':'Recovery code';
-    $('mail-code').hidden=!mailEnabled || mode.value==='login';
+    $('mail-code').hidden=mode.value==='login';
+    $('mail-code').disabled=!mailEnabled;
+    $('mail-code').textContent=mailEnabled?'Email me a code':'Email verification unavailable';
+    $('email-demo-note').hidden=!mailDemo || mode.value==='login';
   };
   function emailForm(mode) {
     $('account-methods').hidden=true;
     $('account-form').hidden=false;
     $('account-mode').value=mode;
     $('account-mode').onchange();
-    $('account-email').focus();
+    $(mode==='register'?'account-username':'account-email').focus();
   }
   $('email-login').onclick=()=>emailForm('login');
   $('email-register').onclick=()=>emailForm('register');
@@ -185,10 +196,13 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     if (!hasState()) $('try-demo').click();
   };
   $('mail-code').onclick=async()=>{
+    const button=$('mail-code');
+    button.disabled=true;
     try {
       await api('/api/account/code',{email:$('account-email').value,purpose:$('account-mode').value});
       status.textContent='Check your inbox for a code. It expires in 10 minutes.';
     } catch(error){fail(error);}
+    finally {button.disabled=!mailEnabled;}
   };
   const pendingKey='statesync-claim-after-login';
   async function saveWorkspace() {
@@ -202,7 +216,7 @@ export function setupAccounts({workspace,prepare,adopt,hasState,flush}) {
     submit.disabled=true;
     try {
       await prepare();
-      const result=await api('/api/account/'+$('account-mode').value,{email:$('account-email').value,password:$('account-password').value,recoveryCode:$('recovery-input').value});
+      const result=await api('/api/account/'+$('account-mode').value,{email:$('account-email').value,username:$('account-username').value,password:$('account-password').value,recoveryCode:$('recovery-input').value});
       $('account-form').reset();
       storeUser(result.user);
       if (result.recoveryCode) {

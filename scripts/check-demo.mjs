@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const directory = await mkdtemp(join(tmpdir(), 'statesync-browser-'));
-const server = spawn(process.execPath, ['server.js'], {
+const server = spawn(process.execPath, ['--import','./test/mock-mail.mjs','server.js'], {
   cwd: new URL('../', import.meta.url), windowsHide: true,
-  env: { ...process.env, DATABASE_URL: process.env.STATESYNC_TEST_DATABASE_URL || '', STATESYNC_SESSION_SECRET: 'isolated-test-secret', HOST: '127.0.0.1', PORT: '0', STATESYNC_SECURE_COOKIE: '0', STATESYNC_DEMO_KEY: 'browser-check', STATESYNC_DATA_DIR: directory }
+  env: { ...process.env, RESEND_API_KEY:'test-key', STATESYNC_MAIL_FROM:'test@example.test', STATESYNC_DEMO_OTP_EMAIL:'', STATESYNC_TEST_MAIL_DIR:directory, DATABASE_URL: process.env.STATESYNC_TEST_DATABASE_URL || '', STATESYNC_SESSION_SECRET: 'isolated-test-secret', HOST: '127.0.0.1', PORT: '0', STATESYNC_SECURE_COOKIE: '0', STATESYNC_DEMO_KEY: 'browser-check', STATESYNC_DATA_DIR: directory }
 });
 let browser;
 
@@ -159,8 +159,12 @@ try {
   const claimedURL = accountPage.url();
   await accountPage.locator('#editor-account').click();
   await accountPage.getByRole('button',{name:'Create an account',exact:true}).click();
+  await accountPage.locator('#account-username').fill('judge');
   await accountPage.locator('#account-email').fill('judge@example.test');
   await accountPage.locator('#account-password').fill('example passphrase for test');
+  await accountPage.locator('#mail-code').click();
+  await accountPage.getByText('Check your inbox for a code.', {exact:false}).waitFor();
+  await accountPage.locator('#recovery-input').fill(await readFile(join(directory,'otp-judge@example.test'),'utf8'));
   await accountPage.locator('#account-submit').click();
   await accountPage.locator('.account-library-link').waitFor();
   const recoveryCode = await accountPage.locator('#recovery-output input').inputValue();
@@ -173,7 +177,7 @@ try {
   const nextDevice = await browser.newPage();
   await nextDevice.goto(origin+'/?workspaces');
   await nextDevice.locator('#entry-account').click();
-  await nextDevice.locator('#account-email').fill('judge@example.test');
+  await nextDevice.locator('#account-email').fill('judge');
   await nextDevice.locator('#account-password').fill('example passphrase for test');
   await nextDevice.locator('#account-submit').click();
   await nextDevice.waitForURL('**/?library');

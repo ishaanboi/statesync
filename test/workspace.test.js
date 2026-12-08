@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -49,9 +49,9 @@ test('workspace isolation, owner permissions, one-use pairing and durable resume
   let processHandle;
   let origin;
   async function start() {
-    processHandle = spawn(process.execPath, ['server.js'], {
+    processHandle = spawn(process.execPath, ['--import','./test/mock-mail.mjs','server.js'], {
       cwd: new URL('../', import.meta.url), windowsHide: true,
-      env: { ...process.env, DATABASE_URL: process.env.STATESYNC_TEST_DATABASE_URL || '', STATESYNC_SESSION_SECRET: 'isolated-test-secret', HOST: '127.0.0.1', PORT: '0', STATESYNC_DATA_DIR: directory, STATESYNC_DEMO_KEY: 'test-key' }
+      env: { ...process.env, RESEND_API_KEY:'test-key', STATESYNC_MAIL_FROM:'test@example.test', STATESYNC_DEMO_OTP_EMAIL:'', STATESYNC_TEST_MAIL_DIR:directory, DATABASE_URL: process.env.STATESYNC_TEST_DATABASE_URL || '', STATESYNC_SESSION_SECRET: 'isolated-test-secret', HOST: '127.0.0.1', PORT: '0', STATESYNC_DATA_DIR: directory, STATESYNC_DEMO_KEY: 'test-key' }
     });
     const lines = createInterface({ input: processHandle.stdout });
     const [line] = await once(lines, 'line');
@@ -99,8 +99,23 @@ test('workspace isolation, owner permissions, one-use pairing and durable resume
   assert.ok(people.every(person => !('session_id' in person)));
   assert.deepEqual(people.map(person => person.device).sort(), ['Editor','Owner']);
   for (let i = 0; i < 21; i++) await call('/api/account/login','POST',{email:'blocked@example.test',password:'x'});
-  const other = await call('/api/account/register','POST',{email:'unblocked@example.test',password:'long enough password'});
+  assert.equal((await call('/api/account/code','POST',{email:'unblocked@example.test',purpose:'register'})).status,200);
+  const otp=await readFile(join(directory,'otp-unblocked@example.test'),'utf8');
+  assert.equal((await call('/api/account/register','POST',{email:'unblocked@example.test',username:'unblocked',password:'long enough password',recoveryCode:otp==='000000'?'000001':'000000'})).status,403);
+  const other = await call('/api/account/register','POST',{email:'unblocked@example.test',username:'unblocked',password:'long enough password',recoveryCode:otp});
   assert.equal(other.status, 200);
+  assert.equal((await call('/api/account/register','POST',{email:'unblocked@example.test',username:'another',password:'long enough password',recoveryCode:otp})).status,403);
+  assert.equal((await call('/api/account/code','POST',{email:'bad@example.test',purpose:'register'})).status,200);
+  const lockedOtp=await readFile(join(directory,'otp-bad@example.test'),'utf8');
+  const wrongOtp=lockedOtp==='000000'?'000001':'000000';
+  for (let i=0;i<5;i++) assert.equal((await call('/api/account/register','POST',{email:'bad@example.test',username:'bad_user',password:'long enough password',recoveryCode:wrongOtp})).status,403);
+  assert.equal((await call('/api/account/register','POST',{email:'bad@example.test',username:'bad_user',password:'long enough password',recoveryCode:lockedOtp})).status,403);
+  const usernameLogin=await call('/api/account/login','POST',{email:'UNBLOCKED',password:'long enough password'});
+  assert.equal(usernameLogin.status,200);
+  assert.equal((await call('/api/account/code','POST',{email:'second@example.test',purpose:'register'})).status,200);
+  const secondOtp=await readFile(join(directory,'otp-second@example.test'),'utf8');
+  assert.equal((await call('/api/account/register','POST',{email:'second@example.test',username:'Unblocked',password:'long enough password',recoveryCode:secondOtp})).status,409);
+  assert.equal((await call('/api/account/register','POST',{email:'second@example.test',username:'second_user',password:'long enough password',recoveryCode:secondOtp})).status,200);
   let access = await (await call(a.path + '/access','GET',undefined,a.owner)).json();
   assert.equal(access.count, 2);
   assert.equal((await call(a.path + '/access','POST',{action:'limit',max:2},a.owner)).status,200);

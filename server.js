@@ -24,7 +24,7 @@ if (connectionString) {
   secret = await readFile(secretPath);
 }
 const storage = await openStorage(dataPath,connectionString);
-const accountStore = accounts(storage);
+const accountStore = accounts(storage,process.env,secret);
 const passphrase = process.env.STATESYNC_DEMO_KEY || 'resume-demo';
 const digest = value => createHash('sha256').update(value).digest();
 const roomPattern = /^[a-f0-9]{32}$/;

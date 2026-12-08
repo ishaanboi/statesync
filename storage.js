@@ -10,6 +10,8 @@ const schema = `
     CREATE TABLE IF NOT EXISTS guest_members(workspace TEXT, credential TEXT, role TEXT, label TEXT, revoked INTEGER DEFAULT 0, PRIMARY KEY(workspace,credential));
     CREATE TABLE IF NOT EXISTS presence_owners(workspace TEXT, session_id TEXT, kind TEXT, principal TEXT, PRIMARY KEY(workspace,session_id));
     CREATE TABLE IF NOT EXISTS workspace_presence(workspace TEXT, session_id TEXT, display_name TEXT, picture TEXT, device TEXT, last_seen BIGINT, PRIMARY KEY(workspace,session_id));
+    CREATE TABLE IF NOT EXISTS usernames(username TEXT PRIMARY KEY, user_id TEXT UNIQUE);
+    CREATE TABLE IF NOT EXISTS registration_codes(email TEXT PRIMARY KEY, digest TEXT, expires BIGINT, attempts INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS challenges(identity TEXT, purpose TEXT, digest TEXT, expires BIGINT, PRIMARY KEY(identity,purpose));
     CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY, "user" TEXT, expires BIGINT);
     CREATE TABLE IF NOT EXISTS members("user" TEXT, workspace TEXT, role TEXT, PRIMARY KEY("user",workspace));
