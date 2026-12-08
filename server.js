@@ -150,12 +150,14 @@ async function handle(req, res) {
       return json(res,400,{message:'Invalid session.'});
     const now = Date.now();
     const displayName = account ? (account.display_name || account.email.split('@')[0]).slice(0,80) : 'Guest';
+    const guestCredential = (req.headers.cookie || '').split(/;\s*/).find(value => value.startsWith('ss_access='+id+'.')) || '';
+    const presenceId = sign(['presence',id,data.session,account?.id || guestCredential].join(':'));
     await storage.run('DELETE FROM workspace_presence WHERE last_seen<?',now-120000);
     await storage.run(`INSERT INTO workspace_presence(workspace,session_id,display_name,picture,device,last_seen) VALUES(?,?,?,?,?,?)
       ON CONFLICT(workspace,session_id) DO UPDATE SET display_name=excluded.display_name,picture=excluded.picture,device=excluded.device,last_seen=excluded.last_seen`,
-      id,data.session,displayName,account?.picture || null,data.device.trim() || 'Device',now);
+      id,presenceId,displayName,account?.picture || null,data.device.trim() || 'Device',now);
     const participants = await storage.all('SELECT session_id,display_name,picture,device,last_seen FROM workspace_presence WHERE workspace=? AND last_seen>=? ORDER BY last_seen DESC LIMIT 50',id,now-120000);
-    return json(res,200,{participants,serverTime:now});
+    return json(res,200,{participants:participants.map(({session_id,...person}) => ({...person,current:session_id === presenceId})),serverTime:now});
   }
   if (path === '/api/invite') {
     if (!scoped || role !== 'owner') return json(res, 403, { message: 'The device that created this demo can invite another device.' });

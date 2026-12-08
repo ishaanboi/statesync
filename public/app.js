@@ -1362,7 +1362,7 @@ async function updatePresence() {
         avatar.append(image);
       } else avatar.textContent=person.display_name[0].toUpperCase();
       const detail=element('span','presence-detail');
-      const name=person.display_name+(person.session_id===documentId?' (you)':'');
+      const name=person.display_name+(person.current?' (you)':'');
       const state=serverTime-Number(person.last_seen)<45000?'Active':'Recently seen';
       detail.append(element('strong','',name),element('small','',person.device+' · '+state));
       item.append(avatar,detail);

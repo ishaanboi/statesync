@@ -103,8 +103,9 @@ export function accounts(storage, env = process.env) {
       return json(res,200,{ok:true});
     }
     if (!['/api/account/register','/api/account/login','/api/account/reset','/api/account/code'].includes(path)) return json(res,404,{message:'Page not found.'});
-    if (!await allowRequest(storage,'auth',90,60000)) return json(res,429,{message:'Too many attempts. Try again in a minute.'});
     const email=String(data.email || '').trim().toLowerCase(), password=data.password;
+    const accountLimitKey = 'auth:' + hash(email.slice(0,254));
+    if (!await allowRequest(storage,accountLimitKey,20,60000)) return json(res,429,{message:'Too many attempts. Try again in a minute.'});
     if (path.endsWith('/code')) {
       if (!mail || !['register','reset'].includes(data.purpose) || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res,400,{message:'Enter a valid email address.'});
       const purpose=data.purpose, code=randomBytes(12).toString('hex');
